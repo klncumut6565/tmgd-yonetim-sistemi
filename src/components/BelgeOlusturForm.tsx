@@ -1445,11 +1445,12 @@ const FORM_KIRPMA: Record<string, { ust: number; alt: number }[]> = {
 };
 
 /** Kapak dışındaki içerik sayfalarına da dış çerçeve çizilecek belgeler.
- *  Prosedürler (P1–P8), Yönetmelik EK-3 doküman formatına uygun olarak her
+ *  Prosedürler (P1–P8) ve talimatlar (T1–T21), Yönetmelik EK-3 doküman
+ *  formatına uygun olarak her
  *  sayfada başlık kutusu, içerik ve HAZIRLAYAN / KONTROL EDEN / ONAYLAYAN
  *  tablosunu tek bir dış çerçeve içinde gösterir. */
 function icerikSayfasiCerceveli(code: string): boolean {
-  return /^P\d+$/.test(code);
+  return /^[PT]\d+$/.test(code);
 }
 
 /** Her sayfaya orijinal belgedeki dış çerçeveyi çizer. */
@@ -1942,12 +1943,28 @@ function tabloSonrasiBosluklariEkle(satirlar: Satir[]): Satir[] {
   return sonuc;
 }
 
+/** Bölüm başlığı satır aralığı (10,5 pt kalın, birden çok satıra kırıldığında). */
+const ALTBASLIK_SATIR_ARALIGI = 4.8;
+/** Bölüm başlığını sol vurgu çubuğundan sonraki genişliğe sığacak şekilde
+ *  satırlara böler — uzun başlıklar sayfa/çerçeve dışına taşmasın. */
+function altbaslikSatirlari(doc: JsPDFType, metin: string, genislik: number): string[] {
+  doc.setFontSize(10.5);
+  doc.setFont(FONT, "bold");
+  const satirlar: string[] = doc.splitTextToSize(metin, genislik - 3.5);
+  doc.setFont(FONT, "normal");
+  return satirlar;
+}
+
 function satirYuksekligi(doc: JsPDFType, satir: Satir, genislik: number): number {
   if (satir.tur === "bosluk") return satir.mm;
   if (satir.tur === "gorseller") return gorsellerYuksekligiHesapla(doc, satir, genislik);
   if (satir.tur === "dinamikGorsel") return dinamikGorselYuksekligiHesapla(satir, genislik);
   if (satir.tur === "tablo") return tabloYuksekligiHesapla(doc, satir, genislik);
-  return SATIR_YUKSEKLIGI[satir.tur] + (satir.tur === "altbaslik" ? 2 + ALTBASLIK_ON_BOSLUK : 0);
+  if (satir.tur === "altbaslik") {
+    const ekSatir = altbaslikSatirlari(doc, satir.metin, genislik).length - 1;
+    return SATIR_YUKSEKLIGI.altbaslik + 2 + ALTBASLIK_ON_BOSLUK + ekSatir * ALTBASLIK_SATIR_ARALIGI;
+  }
+  return SATIR_YUKSEKLIGI[satir.tur];
 }
 
 /** Dinamik görselin genişlik sınırına göre (oranı bozmadan) kaplayacağı
@@ -2748,14 +2765,16 @@ export async function renderYapilandirilmisBelge(
         y += SATIR_YUKSEKLIGI.baslik + 1;
       } else if (satir.tur === "altbaslik") {
         y += ALTBASLIK_ON_BOSLUK; // bölüm başlığı öncesi ~1 satır nefes boşluğu
+        const baslikSatirlari = altbaslikSatirlari(doc, satir.metin, genislik);
+        const ekYukseklik = (baslikSatirlari.length - 1) * ALTBASLIK_SATIR_ARALIGI;
         doc.setFillColor(...RENK_VURGU);
-        doc.rect(M, y - 3.2, 1.3, 5.4, "F"); // sol vurgu çubuğu
+        doc.rect(M, y - 3.2, 1.3, 5.4 + ekYukseklik, "F"); // sol vurgu çubuğu
         doc.setFontSize(10.5);
         doc.setFont(FONT, "bold");
         doc.setTextColor(...RENK_VURGU);
-        doc.text(satir.metin, M + 3.5, y + 1.2);
+        baslikSatirlari.forEach((t, k) => doc.text(t, M + 3.5, y + 1.2 + k * ALTBASLIK_SATIR_ARALIGI));
         doc.setTextColor(0, 0, 0);
-        y += SATIR_YUKSEKLIGI.altbaslik + 2;
+        y += SATIR_YUKSEKLIGI.altbaslik + 2 + ekYukseklik;
       } else if (satir.tur === "paragraf") {
         doc.setFontSize(9.5);
         doc.setFont(FONT, "normal");
