@@ -1444,6 +1444,14 @@ const FORM_KIRPMA: Record<string, { ust: number; alt: number }[]> = {
   ],
 };
 
+/** Kapak dışındaki içerik sayfalarına da dış çerçeve çizilecek belgeler.
+ *  Prosedürler (P1–P8), Yönetmelik EK-3 doküman formatına uygun olarak her
+ *  sayfada başlık kutusu, içerik ve HAZIRLAYAN / KONTROL EDEN / ONAYLAYAN
+ *  tablosunu tek bir dış çerçeve içinde gösterir. */
+function icerikSayfasiCerceveli(code: string): boolean {
+  return /^P\d+$/.test(code);
+}
+
 /** Her sayfaya orijinal belgedeki dış çerçeveyi çizer. */
 function cerceveCiz(doc: JsPDFType) {
   doc.setDrawColor(0, 0, 0);
@@ -2716,6 +2724,7 @@ export async function renderYapilandirilmisBelge(
       doc.addPage(); // sonraki sayfalar mevcut yönü korur
     }
 
+    if (icerikSayfasiCerceveli(code)) cerceveCiz(doc);
     baslikTablosuCiz(doc, firmAdi, code, belgeAdi, sablon, logo, bugun, idx + 1, toplamSayfa, baslikYukseklik, adLines);
     // KONTROL FORMU türünde belgeler kendi içinde (blocks) zaten bir
     // "Onay / Kontrolü Yapan" imza bölümü içerir — sistemin otomatik
@@ -2813,6 +2822,7 @@ export async function renderYapilandirilmisBelge(
     } else {
       doc.addPage(); // önceki (içerik) sayfayla aynı yönü korur
     }
+    if (icerikSayfasiCerceveli(code)) cerceveCiz(doc);
     baslikTablosuCiz(doc, firmAdi, code, belgeAdi, sablon, logo, bugun, toplamSayfa, toplamSayfa, baslikYukseklik, adLines);
     if (sablon.docType !== "KONTROL FORMU") {
       altTabloCiz(doc, hazirlayanAdi, onaylayanAdi, undefined, undefined, kaseler);
