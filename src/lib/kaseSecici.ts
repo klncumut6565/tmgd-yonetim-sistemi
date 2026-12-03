@@ -9,7 +9,8 @@ export type HazirlayanKaseKodu =
   | "UMUT_KILINC"
   | "MASALLAH_TEKINOK"
   | "MASALLAH_TEKINOK_IMZALI"
-  | "AYLIN_ZUMBUL_UCAR";
+  | "AYLIN_ZUMBUL_UCAR"
+  | "ISMAIL_KILINC";
 
 export function hazirlayanKaseKodu(
   ad: string,
@@ -24,6 +25,7 @@ export function hazirlayanKaseKodu(
     .replace(/[^A-Z]/g, "");
 
   if (sade.includes("UMUTKILIN")) return "UMUT_KILINC";
+  if (sade.includes("ISMAILKILIN")) return "ISMAIL_KILINC";
   if (sade.includes("TEKINOK")) {
     return imzali ? "MASALLAH_TEKINOK_IMZALI" : "MASALLAH_TEKINOK";
   }
