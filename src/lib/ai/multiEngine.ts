@@ -51,7 +51,7 @@ export function motorHatasiTurkce(provider: string, message: string): string {
 const MAX_TOKENS: Record<ProviderKey, number> = {
   grok: 1200,
   gemini: 1200,
-  openrouter: 1500, // ücretsiz akıl yürüten modeller token'ın çoğunu düşünmeye harcar; 600 boş yanıta yol açıyordu
+  openrouter: 1500, // 1. deneme (akıl yürütme kapalı); boş dönerse callOpenRouter 6000 ile yeniden dener
 };
 
 export type ProviderConfig = {
@@ -127,33 +127,62 @@ async function callGemini(apiKey: string, model: string, systemPrompt: string, m
   return text;
 }
 
+/**
+ * OpenRouter çağrısı — akıl yürüten ücretsiz modellere karşı iki deneme.
+ *
+ * SORUN: "openrouter/free" her istekte rastgele bir ücretsiz model seçer;
+ * çoğu akıl yürüten (reasoning) modeldir. Akıl yürütme tokenları da
+ * max_tokens'tan düşer — model bütün bütçeyi düşünmeye harcayıp cevabı
+ * yazamadan durur (finish_reason "length", boş içerik).
+ *
+ * ÇÖZÜM (OpenRouter reasoning belgeleri):
+ *   1. deneme: reasoning.effort "none" → akıl yürütme tamamen kapalı.
+ *   2. deneme: model akıl yürütmeyi zorunlu tutuyorsa "none" reddedilir
+ *      (HTTP 400) ya da cevap yine boş/yarım döner → effort "minimal"
+ *      (çıktı sınırının ~%10'u) ve çok daha yüksek bir çıktı sınırıyla
+ *      bir kez daha denenir. Ücretsiz modellerde ek token ücret doğurmaz.
+ */
+const OPENROUTER_DENEMELERI: { effort: 'none' | 'minimal'; maxTokens: number }[] = [
+  { effort: 'none', maxTokens: MAX_TOKENS.openrouter },
+  { effort: 'minimal', maxTokens: 6000 },
+];
+
 async function callOpenRouter(apiKey: string, model: string, systemPrompt: string, messages: ChatMessage[]): Promise<string> {
-  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      messages: [{ role: 'system', content: systemPrompt }, ...messages],
-      max_tokens: MAX_TOKENS.openrouter,
-      reasoning: { effort: 'low' }, // akıl yürütme tokenlarını azalt (desteklemeyen modeller yok sayar)
-    }),
-  });
+  let sonHata: Error | null = null;
+  for (let i = 0; i < OPENROUTER_DENEMELERI.length; i++) {
+    const deneme = OPENROUTER_DENEMELERI[i];
+    const sonDeneme = i === OPENROUTER_DENEMELERI.length - 1;
+    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: 'system', content: systemPrompt }, ...messages],
+        max_tokens: deneme.maxTokens,
+        reasoning: { effort: deneme.effort, exclude: true },
+      }),
+    });
 
-  if (!res.ok) {
-    const body = await res.text().catch(() => '');
-    throw new Error(`OpenRouter HTTP ${res.status}: ${body.slice(0, 200)}`);
-  }
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      sonHata = new Error(`OpenRouter HTTP ${res.status}: ${body.slice(0, 200)}`);
+      // "none" reddedildiyse (zorunlu akıl yürütme) bir sonraki denemeye geç;
+      // kota/kredi/anahtar gibi diğer hatalarda tekrar denemenin anlamı yok.
+      if (res.status === 400 && !sonDeneme) continue;
+      throw sonHata;
+    }
 
-  const json = await res.json();
-  const text = json?.choices?.[0]?.message?.content;
-  if (!text) {
-    const bitis = json?.choices?.[0]?.finish_reason
-    throw new Error(`OpenRouter: boş yanıt (${bitis ?? json?.error?.message ?? 'bilinmiyor'})`)
+    const json = await res.json();
+    const text = json?.choices?.[0]?.message?.content;
+    const bitis = json?.choices?.[0]?.finish_reason;
+    if (text && text.trim()) return text;
+    sonHata = new Error(`OpenRouter: boş yanıt (${bitis ?? json?.error?.message ?? 'bilinmiyor'})`);
+    if (!sonDeneme) continue; // boş/yarım → yüksek sınırla yeniden dene
   }
-  return text;
+  throw sonHata ?? new Error('OpenRouter: boş yanıt (bilinmiyor)');
 }
 
 const CALLERS: Record<ProviderKey, (apiKey: string, model: string, systemPrompt: string, messages: ChatMessage[]) => Promise<string>> = {
