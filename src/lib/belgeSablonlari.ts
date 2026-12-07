@@ -5082,14 +5082,14 @@ export const BELGE_SABLONLARI: Record<string, BelgeSablonu> = {
       { terim: "YTB Muayene Plakası (Periyodik Muayene Plakası)", tanim: "Tankın gövdesi üzerinde sabit olarak bulunan, tankın ilk muayene, ara muayene/ara test ve periyodik test tarihleri ile test basıncı, kapasite gibi bilgileri gösteren metal plaka (ADR Bölüm 6.8.2.5)." },
       { terim: "Tank Kodu (Taşıma Kodu)", tanim: "ADR Bölüm 3.2 Tablo A Sütun (12)'de maddeye tahsis edilen ve tankın yapısal-donanımsal özelliklerini (L/S, kalınlık kategorisi, alt-üst boşaltma, tahliye vanası tipi, tavan basıncı vb.) tanımlayan alfanümerik kod (örn. L4BN)." },
       { terim: "Dolduran", tanim: "ADR 1.2.1'e göre tankı, aracı veya konteyneri tehlikeli madde ile dolduran işletme." },
-      { terim: "K7 Formu", tanim: "Dolum öncesi kontrollerin ve tank bilgilerinin kaydedildiği tesis içi dolum kontrol formu." },
+      { terim: "K3 Formu", tanim: "K3 Sevkiyat Uygunluk Kontrol Formu (Gönderen · Yükleyen · Dolduran); dolum öncesi kontrollerin ve tank bilgilerinin kaydedildiği tesis içi kontrol formu." },
     ],
     blocks: [
       { type: "subheading", text: "4. Sorumluluklar" },
       { type: "bullet", items: [
-        "Dolum Operatörü: Bu talimatta tanımlanan kontrolleri dolum öncesinde eksiksiz uygular ve K7 formunu doldurur.",
+        "Dolum Operatörü: Bu talimatta tanımlanan kontrolleri dolum öncesinde eksiksiz uygular ve K3 formunu doldurur.",
         "Vardiya/Saha Sorumlusu: Kontrollerin talimata uygun yürütüldüğünü doğrular, uygunsuzluk hâlinde dolumu durdurma yetkisini kullanır.",
-        "TMGD: Tank kodu–madde uygunluğu konusunda tereddüt oluşan durumlarda teknik görüş verir; periyodik olarak K7 kayıtlarını denetler.",
+        "TMGD: Tank kodu–madde uygunluğu konusunda tereddüt oluşan durumlarda teknik görüş verir; periyodik olarak K3 kayıtlarını denetler.",
         "Sevkiyat/Lojistik Birimi: Muayene süresi dolmuş veya uygunsuz tankların planlamaya alınmamasını sağlar.",
       ]},
 
@@ -5098,7 +5098,7 @@ export const BELGE_SABLONLARI: Record<string, BelgeSablonu> = {
         "ADR Bölüm 4.3 (Tanklarda Taşıma İçin Kullanım Hükümleri) ve Bölüm 6.7/6.8 (Tankların Yapımı ve Testine İlişkin Hükümler).",
         "ADR Bölüm 3.2 Tablo A, Sütun (12)-(13) ve Bölüm 4.3.5 (Tank Özel Hükümleri, TU kodları).",
         "Tehlikeli Maddelerin Karayoluyla Taşınması Hakkında Yönetmelik (18.06.2022 tarihli, 31870 sayılı Resmî Gazete ve değişiklikleri).",
-        "K7 Dolum Kontrol Formu (tesis içi doküman).",
+        "K3 Sevkiyat Uygunluk Kontrol Formu (tesis içi doküman).",
       ]},
 
       { type: "subheading", text: "6. Uygulama" },
@@ -5125,8 +5125,8 @@ export const BELGE_SABLONLARI: Record<string, BelgeSablonu> = {
         "Görünür kalıntı, yabancı madde veya kurutulmamış yıkama suyu tespit edilmesi hâlinde tank temizliğe yönlendirilir ve temizlik onayı alınmadan dolum yapılmaz.",
         "Önceki yükün etiket/işaretleri ile yeni yükün gerektirdiği etiket ve turuncu plaka bilgileri karşılaştırılır; tank etiketleme ve işaretlemesi yeni yüke göre güncellenir.",
       ]},
-      { type: "subheading", text: "6.4 Dolum Kontrol Formunun (K7) Doldurulması" },
-      { type: "paragraph", text: "Kontroller tamamlandıktan sonra, aşağıdaki bilgiler K7 Dolum Kontrol Formuna işlenir:" },
+      { type: "subheading", text: "6.4 Sevkiyat Uygunluk Kontrol Formunun (K3) Doldurulması" },
+      { type: "paragraph", text: "Kontroller tamamlandıktan sonra, aşağıdaki bilgiler K3 Sevkiyat Uygunluk Kontrol Formuna işlenir:" },
       { type: "bullet", items: [
         "Tank/araç plaka veya seri numarası, dolum tarihi ve saati.",
         "Muayene plakası üzerindeki son periyodik test ve ara muayene tarihleri, kontrolü yapan personelin adı.",
@@ -5135,24 +5135,24 @@ export const BELGE_SABLONLARI: Record<string, BelgeSablonu> = {
         "Genel sonuç: \"Dolum İçin Uygun\" veya \"Dolum İçin Uygun Değil\", uygun değil ise gerekçesi.",
         "Kontrolü yapan operatörün ve onaylayan vardiya sorumlusunun imzası.",
       ]},
-      { type: "paragraph", text: "K7 formu doldurulmadan veya form üzerinde \"Uygun\" sonucu işaretlenmeden dolum işlemine başlanmaz." },
+      { type: "paragraph", text: "K3 formu doldurulmadan veya form üzerinde \"Uygun\" sonucu işaretlenmeden dolum işlemine başlanmaz." },
       { type: "subheading", text: "6.5 Uygunsuzluk Durumunda Yapılacaklar" },
       { type: "numbered", items: [
         "6.1, 6.2 veya 6.3 maddelerinden herhangi birinde uygunsuzluk tespit edilirse dolum derhal durdurulur/başlatılmaz.",
-        "Uygunsuzluk K7 formuna ve varsa tesisin uygunsuzluk bildirim sistemine kaydedilir; vardiya sorumlusu ve gerekiyorsa TMGD bilgilendirilir.",
+        "Uygunsuzluk K3 formuna ve varsa tesisin uygunsuzluk bildirim sistemine kaydedilir; vardiya sorumlusu ve gerekiyorsa TMGD bilgilendirilir.",
         "Tank; muayeneye, temizliğe veya sevkiyat dışına yönlendirilir. Uygunsuzluk giderilip yeniden kontrol tamamlanmadan dolum yapılmaz.",
       ]},
 
       { type: "subheading", text: "7. Kayıtlar" },
       { type: "bullet", items: [
-        "K7 Dolum Kontrol Formu (doldurulmuş nüshalar, tesis prosedürüne göre asgari saklama süresi kadar arşivlenir).",
+        "K3 Sevkiyat Uygunluk Kontrol Formu (doldurulmuş nüshalar, tesis prosedürüne göre asgari saklama süresi kadar arşivlenir).",
         "Uygunsuzluk/ret kayıtları.",
         "Tank periyodik muayene sertifikaları (araç sahibi/işletmeci tarafından ibraz edilen).",
       ]},
 
       { type: "subheading", text: "8. İlgili Dokümanlar" },
       { type: "bullet", items: [
-        "K3 Dolum Kontrol Formu",
+        "K3 Sevkiyat Uygunluk Kontrol Formu",
         "Tank Temizlik Talimatı (varsa)",
         "ADR El Kitabı / güncel ADR metni",
         "Tehlikeli Maddelerin Karayoluyla Taşınması Hakkında Yönetmelik",
