@@ -1078,13 +1078,27 @@ export default function TasimaEvraki({
    * migration 064 tasarım notu) — her zaman bu canlı sorgudan gelir.
    */
   async function atikKoduSec(ak: AtikKodu) {
-    let sorgu = supabase
+    // UN numarasının TÜM Tablo A satırları alınır, uygun olan burada seçilir:
+    //  1) katalogdaki ambalaj grubuyla eşleşen satır;
+    //  2) eşleşme yoksa (ör. katalog AG'si Tablo A ile uyuşmuyor — 18 01 03*
+    //     / UN 3291 vakası) AG filtresi YOK SAYILIR, atık yine eklenebilir;
+    //  3) birden çok satırda özel varyantlar ("soğutulmuş sıvı azot içinde",
+    //     "yalnız hayvansal ...") yerine standart (en kısa adlı) satır tercih
+    //     edilir.
+    const { data } = await supabase
       .from("adr_un_numbers")
       .select("id, un_number, proper_shipping_name, class, classification_code, packing_group, tunnel_code, transport_category, labels")
-      .eq("un_number", ak.un_number);
-    if (ak.packing_group) sorgu = sorgu.eq("packing_group", ak.packing_group);
-    const { data } = await sorgu.limit(1);
-    const satir = (data as TabloARow[] | null)?.[0];
+      .eq("un_number", ak.un_number)
+      .limit(20);
+    const adaylar = (data as TabloARow[] | null) ?? [];
+    const agUyanlar = ak.packing_group ? adaylar.filter((r) => r.packing_group === ak.packing_group) : [];
+    const havuz = agUyanlar.length > 0 ? agUyanlar : adaylar;
+    const ozelVaryant = (r: TabloARow) => /soğutulmuş sıvı azot|yalnız hayvansal|yalnızca hayvansal/i.test(r.proper_shipping_name || "");
+    const satir = [...havuz].sort(
+      (x, y) =>
+        Number(ozelVaryant(x)) - Number(ozelVaryant(y)) ||
+        (x.proper_shipping_name || "").length - (y.proper_shipping_name || "").length
+    )[0];
     if (!satir) {
       setMesaj(`UN ${ak.un_number} Tablo A'da bulunamadı — bu atık kodu ayrıca kontrol edilmeli.`);
       return;
@@ -1094,6 +1108,12 @@ export default function TasimaEvraki({
     setSeciliAtikKodu(ak);
     setAtikKoduSonuclar([]);
     setTabloAArama(`UN ${satir.un_number} — ${satir.proper_shipping_name}`);
+    if (ak.packing_group && agUyanlar.length === 0) {
+      setMesaj(
+        `⚠️ ${ak.atik_kodu}: atık kataloğundaki ambalaj grubu (${ak.packing_group}) UN ${ak.un_number} için ADR Tablo A'da yok; ` +
+          `Tablo A satırı esas alındı${satir.packing_group ? ` (AG ${satir.packing_group})` : " (AG yok)"}.`
+      );
+    }
   }
 
   // ADR Asistanı'ndan "UN X'i ekle" geldiyse: envanterde bulunan İLK
