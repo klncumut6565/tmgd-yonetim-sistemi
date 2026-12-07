@@ -5152,7 +5152,7 @@ export const BELGE_SABLONLARI: Record<string, BelgeSablonu> = {
 
       { type: "subheading", text: "8. İlgili Dokümanlar" },
       { type: "bullet", items: [
-        "K7 Dolum Kontrol Formu",
+        "K3 Dolum Kontrol Formu",
         "Tank Temizlik Talimatı (varsa)",
         "ADR El Kitabı / güncel ADR metni",
         "Tehlikeli Maddelerin Karayoluyla Taşınması Hakkında Yönetmelik",
