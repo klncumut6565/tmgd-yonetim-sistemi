@@ -85,7 +85,7 @@ export async function gorevliListesiExcelOlustur(
   baslikHucresi.alignment = { horizontal: "center" };
   ws.getCell("F2").value = "Yayın Tarihi:";
   ws.getCell("F2").font = HUCRE_FONT;
-  ws.getCell("G2").value = veri.yayinTarihi || "01.11.2025";
+  ws.getCell("G2").value = veri.yayinTarihi || veri.bugun;
   ws.getCell("G2").font = HUCRE_FONT;
 
   ws.mergeCells("A3:E3");

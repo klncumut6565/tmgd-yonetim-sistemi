@@ -534,7 +534,7 @@ export default function GorevliListesi({
         <span>
           <span className="text-gray-700 font-medium">Yayın ve revizyon tarihlerini elle belirle</span>
           <span className="block text-xs text-gray-500 mt-0.5">
-            İşaretlenmezse yayın tarihi PDF&apos;te listenin oluşturulduğu gün, Excel&apos;de 01.11.2025; revizyon tarihi ikisinde de oluşturulduğu gün olarak basılır.
+            İşaretlenmezse PDF ve Excel başlığında yayın ve revizyon tarihi listenin oluşturulduğu gün olarak basılır.
           </span>
         </span>
       </label>
@@ -543,7 +543,7 @@ export default function GorevliListesi({
           <div>
             <span className="block text-gray-600 mb-1">Yayın Tarihi</span>
             <DateInput value={yayinTarihiIso} onChange={setYayinTarihiIso} />
-            <span className="block text-xs text-gray-400 mt-1">Boş bırakılırsa varsayılan kullanılır.</span>
+            <span className="block text-xs text-gray-400 mt-1">Boş bırakılırsa bugünün tarihi kullanılır.</span>
           </div>
           <div>
             <span className="block text-gray-600 mb-1">Revizyon Tarihi</span>
