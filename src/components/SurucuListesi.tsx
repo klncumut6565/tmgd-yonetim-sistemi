@@ -163,7 +163,14 @@ export default function SurucuListesi({
         ]);
         if (iptal) return;
         if (kayitRes.error) throw kayitRes.error;
-        const yuklenen = ((kayitRes.data as SurucuKaydi[]) || []).map(kayittanSatir);
+        // İşten çıkış verilmiş sürücüler ÜSTTE, aktifler altta; her grubun
+        // içinde sira_no sırası korunur (sort kararlıdır). Sıralama yalnızca
+        // yüklemede yapılır — düzenleme sırasında satırlar yer değiştirmez,
+        // çıkış tarihi girilen sürücü bir sonraki açılışta üste geçer.
+        // Ekrandaki sıra PDF/Excel'deki Sıra No'yu da belirler.
+        const yuklenen = ((kayitRes.data as SurucuKaydi[]) || [])
+          .map(kayittanSatir)
+          .sort((x, y) => Number(!x.isten_cikis_tarihi) - Number(!y.isten_cikis_tarihi));
         setRows(ensureTrailingBlank(yuklenen));
         const firmVeri = firmRes.data as { logo_url: string | null; approver_name: string | null } | null;
         setLogoUrl(firmVeri?.logo_url ?? null);
