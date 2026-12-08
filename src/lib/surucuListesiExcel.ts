@@ -58,7 +58,7 @@ export async function surucuListesiExcelOlustur(
     { width: 20 }, // D: SRC5 Sertifikası
     { width: 14 }, // E: İşe Giriş Tarihi
     { width: 22 }, // F: Sertifika Numarası
-    { width: 14 }, // G: İşe Çıkış Tarihi
+    { width: 14 }, // G: İşten Çıkış Tarihi
     { width: 20 }, // H: Sertifika Geçerlilik Tarihi
   ];
 
@@ -106,7 +106,7 @@ export async function surucuListesiExcelOlustur(
   const basliklarSatiri = 6;
   const basliklar = [
     "Sıra No", "Adı Soyadı", "T.C. Kimlik No", "SRC5 Sertifikası (Var/Yok)",
-    "İşe Giriş Tarihi", "Sertifika Numarası", "İşe Çıkış Tarihi", "Sertifika Geçerlilik Tarihi",
+    "İşe Giriş Tarihi", "Sertifika Numarası", "İşten Çıkış Tarihi", "Sertifika Geçerlilik Tarihi",
   ];
   const baslikRow = ws.getRow(basliklarSatiri);
   basliklar.forEach((b, i) => {

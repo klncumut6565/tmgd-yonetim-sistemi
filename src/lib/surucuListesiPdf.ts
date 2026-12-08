@@ -507,7 +507,7 @@ export async function surucuListesiPdfOlustur(veri: SurucuListesiPdfVerisi): Pro
       3: { cellWidth: 39.4, halign: "center" }, // SRC5 Sertifikası
       4: { cellWidth: 25.4, halign: "center" }, // İşe Giriş Tarihi
       5: { cellWidth: 43.9, halign: "center" }, // Sertifika Numarası
-      6: { cellWidth: 27.4, halign: "center" }, // İşe Çıkış Tarihi
+      6: { cellWidth: 27.4, halign: "center" }, // İşten Çıkış Tarihi
       7: { cellWidth: 37.5, halign: "center" }, // Sertifika Geçerlilik Tarihi
     },
     head: [
@@ -518,7 +518,7 @@ export async function surucuListesiPdfOlustur(veri: SurucuListesiPdfVerisi): Pro
         "SRC5 Sertifikası (Var/Yok)",
         "İşe Giriş Tarihi",
         "Sertifika Numarası",
-        "İşe Çıkış Tarihi",
+        "İşten Çıkış Tarihi",
         "Sertifika Geçerlilik Tarihi",
       ],
     ],
