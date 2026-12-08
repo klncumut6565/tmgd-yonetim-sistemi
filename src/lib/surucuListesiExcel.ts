@@ -28,6 +28,10 @@ export type SurucuListesiExcelVerisi = {
   /** Onaylayan (tesis sorumlusu) — firms.approver_name. */
   onaylayanAdi: string;
   bugun: string; // gg.aa.yyyy
+  /** Kullanıcının elle belirlediği tarihler (gg.aa.yyyy). Boşsa varsayılan
+   *  kullanılır. Bkz. "Yayın ve revizyon tarihlerini elle belirle". */
+  yayinTarihi?: string;
+  revizyonTarihi?: string;
   satirlar: SurucuListesiSatiri[];
 };
 
@@ -86,8 +90,8 @@ export async function surucuListesiExcelOlustur(
 
   const bilgiPaneli: [string, string, string, string][] = [
     ["G1", "Doküman No:", "H1", "TMGDK-L3"],
-    ["G2", "Yayın Tarihi:", "H2", veri.bugun],
-    ["G3", "Revizyon Tarihi:", "H3", veri.bugun],
+    ["G2", "Yayın Tarihi:", "H2", veri.yayinTarihi || veri.bugun],
+    ["G3", "Revizyon Tarihi:", "H3", veri.revizyonTarihi || veri.bugun],
     ["G4", "Sayfa No:", "H4", "1"],
   ];
   bilgiPaneli.forEach(([etikHucre, etikMetin, degHucre, degMetin]) => {

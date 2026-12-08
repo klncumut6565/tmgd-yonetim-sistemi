@@ -140,6 +140,21 @@ export default function SurucuListesi({
   const [mesaj, setMesaj] = useState("");
   const [busy, setBusy] = useState(false);
   const [kaseEkle, setKaseEkle] = useState(false);
+
+  // YAYIN / REVİZYON TARİHİ (Belge Oluştur ile aynı): işaretlenirse PDF ve
+  // Excel başlığındaki tarihler kullanıcının girdiği değerlerle basılır;
+  // boş bırakılan alan varsayılana döner.
+  const [tarihElle, setTarihElle] = useState(false);
+  const [yayinTarihiIso, setYayinTarihiIso] = useState("");
+  const [revizyonTarihiIso, setRevizyonTarihiIso] = useState("");
+  function elleTarihler(): { yayinTarihi?: string; revizyonTarihi?: string } {
+    if (!tarihElle) return {};
+    const tr = (iso: string) => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+      return m ? `${m[3]}.${m[2]}.${m[1]}` : undefined;
+    };
+    return { yayinTarihi: tr(yayinTarihiIso), revizyonTarihi: tr(revizyonTarihiIso) };
+  }
   const [imzaliKase, setImzaliKase] = useState(false);
   const { canWrite } = useUser();
 
@@ -446,6 +461,7 @@ export default function SurucuListesi({
         hazirlayanAdi,
         onaylayanAdi,
         bugun: bugununTarihi(),
+        ...elleTarihler(),
         satirlar: satirlariHazirla(),
       });
       const blob = new Blob([buf], {
@@ -581,6 +597,7 @@ export default function SurucuListesi({
         hazirlayanAdi,
         onaylayanAdi,
         bugun: bugununTarihi(),
+        ...elleTarihler(),
         satirlar: satirlariHazirla(),
         logo,
         ekler,
@@ -614,6 +631,7 @@ export default function SurucuListesi({
         hazirlayanAdi,
         onaylayanAdi,
         bugun: bugununTarihi(),
+        ...elleTarihler(),
         satirlar: satirlariHazirla(),
         logo,
         ekler,
@@ -698,6 +716,38 @@ export default function SurucuListesi({
           </span>
         </span>
       </label>
+
+      {/* YAYIN / REVİZYON TARİHİ — Belge Oluştur'daki kutunun aynısı.
+          İşaretlenirse PDF ve Excel başlığındaki tarihler buradan basılır. */}
+      <label className="mb-2 flex items-start gap-2 text-sm border rounded-lg p-3 cursor-pointer hover:bg-gray-50">
+        <input
+          type="checkbox"
+          checked={tarihElle}
+          onChange={(e) => setTarihElle(e.target.checked)}
+          className="w-4 h-4 mt-0.5"
+        />
+        <span>
+          <span className="text-gray-700 font-medium">Yayın ve revizyon tarihlerini elle belirle</span>
+          <span className="block text-xs text-gray-500 mt-0.5">
+            İşaretlenmezse PDF ve Excel başlığında yayın ve revizyon tarihi listenin oluşturulduğu gün olarak basılır.
+          </span>
+        </span>
+      </label>
+      {tarihElle && (
+        <div className="mb-2 ml-6 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+          <div>
+            <span className="block text-gray-600 mb-1">Yayın Tarihi</span>
+            <DateInput value={yayinTarihiIso} onChange={setYayinTarihiIso} />
+            <span className="block text-xs text-gray-400 mt-1">Boş bırakılırsa oluşturulduğu günün tarihi kullanılır.</span>
+          </div>
+          <div>
+            <span className="block text-gray-600 mb-1">Revizyon Tarihi</span>
+            <DateInput value={revizyonTarihiIso} onChange={setRevizyonTarihiIso} />
+            <span className="block text-xs text-gray-400 mt-1">Boş bırakılırsa bugünün tarihi kullanılır.</span>
+          </div>
+        </div>
+      )}
+
       {kaseEkle && (
         <label className="mb-3 ml-6 flex items-start gap-2 text-sm cursor-pointer">
           <input

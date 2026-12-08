@@ -26,6 +26,10 @@ export type GorevliListesiExcelVerisi = {
   firmaAdi: string;
   hazirlayanAdi: string;
   bugun: string; // gg.aa.yyyy
+  /** Kullanıcının elle belirlediği tarihler (gg.aa.yyyy). Boşsa varsayılan
+   *  kullanılır. Bkz. "Yayın ve revizyon tarihlerini elle belirle". */
+  yayinTarihi?: string;
+  revizyonTarihi?: string;
   satirlar: GorevliListesiSatiri[];
 };
 
@@ -81,7 +85,7 @@ export async function gorevliListesiExcelOlustur(
   baslikHucresi.alignment = { horizontal: "center" };
   ws.getCell("F2").value = "Yayın Tarihi:";
   ws.getCell("F2").font = HUCRE_FONT;
-  ws.getCell("G2").value = "01.11.2025";
+  ws.getCell("G2").value = veri.yayinTarihi || "01.11.2025";
   ws.getCell("G2").font = HUCRE_FONT;
 
   ws.mergeCells("A3:E3");
@@ -93,7 +97,7 @@ export async function gorevliListesiExcelOlustur(
   ws.getRow(3).height = 24;
   ws.getCell("F3").value = "Revizyon Tarihi:";
   ws.getCell("F3").font = HUCRE_FONT;
-  ws.getCell("G3").value = veri.bugun;
+  ws.getCell("G3").value = veri.revizyonTarihi || veri.bugun;
   ws.getCell("G3").font = HUCRE_FONT;
 
   ws.getCell("F4").value = "Sayı No:";

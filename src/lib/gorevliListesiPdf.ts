@@ -59,6 +59,10 @@ export type GorevliListesiPdfVerisi = {
   /** Onaylayan (tesis sorumlusu) — firms.approver_name. */
   onaylayanAdi: string;
   bugun: string; // gg.aa.yyyy
+  /** Kullanıcının elle belirlediği tarihler (gg.aa.yyyy). Boşsa varsayılan
+   *  kullanılır. Bkz. "Yayın ve revizyon tarihlerini elle belirle". */
+  yayinTarihi?: string;
+  revizyonTarihi?: string;
   satirlar: GorevliListesiPdfSatiri[];
   logo?: LogoData;
   /** true ise imza tablolarına gömülü kaşeler basılır (bkz. lib/kaseler.ts). */
@@ -189,8 +193,8 @@ function kapakBaslikTablosuCiz(
   const sagX = W - solKenar - sagGenislik + 2;
   const sagMetinY = (i: number) => ustY + sagSatirY * i + sagSatirY / 2 + 1.2;
   doc.text(`Doküman No: ${dokumanNo}`, sagX, sagMetinY(0));
-  doc.text(`Yayın Tarihi: ${veri.bugun}`, sagX, sagMetinY(1));
-  doc.text(`Revizyon Tarihi: ${veri.bugun}`, sagX, sagMetinY(2));
+  doc.text(`Yayın Tarihi: ${veri.yayinTarihi || veri.bugun}`, sagX, sagMetinY(1));
+  doc.text(`Revizyon Tarihi: ${veri.revizyonTarihi || veri.bugun}`, sagX, sagMetinY(2));
   doc.text("Sayfa No: Kapak Sayfası", sagX, sagMetinY(3));
 
   return ustY + yukseklik;
@@ -532,8 +536,8 @@ function baslikKutusuCiz(doc: JsPDFType, veri: GorevliListesiPdfVerisi) {
   const bilgiX = bilgiSolKenar + 2.5;
   const bilgiSatirlari = [
     `Doküman No: TMGDK-G1`,
-    `Yayın Tarihi: ${veri.bugun}`,
-    `Revizyon Tarihi: ${veri.bugun}`,
+    `Yayın Tarihi: ${veri.yayinTarihi || veri.bugun}`,
+    `Revizyon Tarihi: ${veri.revizyonTarihi || veri.bugun}`,
     `Sayfa No: 1/1`,
   ];
   bilgiSatirlari.forEach((metin, i) => {

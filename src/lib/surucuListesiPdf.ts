@@ -57,6 +57,10 @@ export type SurucuListesiPdfVerisi = {
    *  kutusunda yalnızca "Tesis Sorumlusu" yer tutucusu görünür. */
   onaylayanAdi: string;
   bugun: string;
+  /** Kullanıcının elle belirlediği tarihler (gg.aa.yyyy). Boşsa varsayılan
+   *  kullanılır. Bkz. "Yayın ve revizyon tarihlerini elle belirle". */
+  yayinTarihi?: string;
+  revizyonTarihi?: string;
   satirlar: SurucuListesiPdfSatiri[];
   logo?: LogoData;
   ekler?: SurucuBelgeEki[];
@@ -245,8 +249,8 @@ function kapakBaslikTablosuCiz(
   const sagX = W - solKenar - sagGenislik + 2;
   const sagMetinY = (i: number) => ustY + sagSatirY * i + sagSatirY / 2 + 1.2;
   doc.text(`Doküman No: ${dokumanNo}`, sagX, sagMetinY(0));
-  doc.text(`Yayın Tarihi: ${veri.bugun}`, sagX, sagMetinY(1));
-  doc.text(`Revizyon Tarihi: ${veri.bugun}`, sagX, sagMetinY(2));
+  doc.text(`Yayın Tarihi: ${veri.yayinTarihi || veri.bugun}`, sagX, sagMetinY(1));
+  doc.text(`Revizyon Tarihi: ${veri.revizyonTarihi || veri.bugun}`, sagX, sagMetinY(2));
   doc.text("Sayfa No: Kapak Sayfası", sagX, sagMetinY(3));
 
   return ustY + yukseklik;
@@ -374,8 +378,8 @@ function baslikKutusuCiz(doc: JsPDFType, veri: SurucuListesiPdfVerisi, sayfaNo =
   const bilgiX = M + baslikGenislik + 3;
   const bilgiSatirlari = [
     `Doküman No: TMGDK-L3`,
-    `Yayın Tarihi: ${veri.bugun}`,
-    `Revizyon Tarihi: ${veri.bugun}`,
+    `Yayın Tarihi: ${veri.yayinTarihi || veri.bugun}`,
+    `Revizyon Tarihi: ${veri.revizyonTarihi || veri.bugun}`,
     `Sayfa No: ${sayfaNo}`,
   ];
   bilgiSatirlari.forEach((metin, i) => {
