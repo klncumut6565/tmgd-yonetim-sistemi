@@ -142,6 +142,21 @@ function zenginCiz(doc: JsPDFType, satir: Parca[], x: number, y: number) {
 }
 
 export async function teklifMektubuPdfOlustur(veri: TeklifMektubuVerisi): Promise<Blob> {
+  // Referanslar bölümünün düştüğü sayfa(lar)da arka plan haritası olmaz (logo
+  // görseli haritayı kapatıp kötü görünüyordu). Harita içerikten ÖNCE çizildiği
+  // için o sayfalar ancak belge bir kez dizildikten sonra bilinir: ilk geçişte
+  // bulunur, gerekirse ikinci geçişte o sayfalar haritasız üretilir. Harita
+  // dizilişi etkilemez, iki geçişte sayfalar aynıdır.
+  const ilk = await teklifPdfUret(veri, new Set());
+  if (ilk.referansSayfalari.size === 0) return ilk.blob;
+  return (await teklifPdfUret(veri, ilk.referansSayfalari)).blob;
+}
+
+async function teklifPdfUret(
+  veri: TeklifMektubuVerisi,
+  haritasizSayfalar: Set<number>
+): Promise<{ blob: Blob; referansSayfalari: Set<number> }> {
+  const referansSayfalari = new Set<number>();
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ compress: true, orientation: "portrait", unit: "mm", format: "a4" }) as unknown as JsPDFType;
   doc.addFileToVFS("LiberationSans-Regular.ttf", LIBERATION_SANS_REGULAR_B64);
@@ -235,6 +250,7 @@ export async function teklifMektubuPdfOlustur(veri: TeklifMektubuVerisi): Promis
    * takma adıyla bir kez gömülür, sayfa başına dosya boyutu artmaz.
    */
   function arkaPlanHaritasi() {
+    if (haritasizSayfalar.has(doc.getNumberOfPages())) return;
     const hg = HARITA_ARKA_PLAN_GENISLIK;
     const hh = hg / TEKLIF_HARITA_EN_BOY;
     doc.saveGraphicsState();
@@ -451,6 +467,7 @@ export async function teklifMektubuPdfOlustur(veri: TeklifMektubuVerisi): Promis
 
   // 7. Referanslarımız
   baslik("7. Referanslarımız");
+  referansSayfalari.add(doc.getNumberOfPages());
   paragraf([
     {
       t:
@@ -465,6 +482,7 @@ export async function teklifMektubuPdfOlustur(veri: TeklifMektubuVerisi): Promis
     const rh = rg / TEKLIF_REFERANSLAR_EN_BOY;
     yer(rh + 2);
     doc.addImage(TEKLIF_REFERANSLAR, "JPEG", SOL + 2, y, rg, rh, "referanslar", "FAST");
+    referansSayfalari.add(doc.getNumberOfPages());
     y += rh + 4;
   }
 
@@ -561,5 +579,5 @@ export async function teklifMektubuPdfOlustur(veri: TeklifMektubuVerisi): Promis
     }
   }
   doc.setTextColor(0, 0, 0);
-  return doc.output("blob");
+  return { blob: doc.output("blob"), referansSayfalari };
 }
