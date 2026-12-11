@@ -138,6 +138,20 @@ export default function Sidebar() {
           </Link>
         )}
 
+        {/* Teklif Mektubu — yalnızca süper admin ve yönetici (sayfa da aynı
+            kontrolü yapar; veri tarafı RLS + is_admin(), migration 084). */}
+        {(isSuperAdmin || isAdmin) && (
+          <Link
+            href="/teklif-mektubu"
+            className={
+              "block px-3 py-2 rounded " +
+              (pathname === "/teklif-mektubu" ? "bg-black text-white" : "hover:bg-gray-100")
+            }
+          >
+            📝 Teklif Mektubu
+          </Link>
+        )}
+
         {/* Yalnızca süper admin görür (audit log / workflow motoru) */}
         {isSuperAdmin && (
           <>
