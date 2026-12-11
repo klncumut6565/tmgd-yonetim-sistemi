@@ -13,7 +13,7 @@
 //      Telefon, E-posta elle girilir.
 // Fiyat varsayılanı Word şablonundaki satırdır; "Teklif fiyatını elle
 // girmek istiyorum" işaretlenince süre/bedel alanları açılır.
-// Önizle: numara AYRILMADAN, TASLAK filigranlı. Belge Oluştur: teklif
+// Önizle: numara AYRILMADAN (filigransız). Belge Oluştur: teklif
 // kaydedilir, numara sunucuda otomatik üretilir, PDF indirilir.
 // =====================================================================
 
@@ -287,11 +287,11 @@ export default function TeklifMektubuPage() {
     pencere.document.close();
     setBusy(true);
     try {
-      // Sıradaki numara gösterilir ama AYRILMAZ (belge TASLAK filigranlı).
+      // Sıradaki numara gösterilir ama AYRILMAZ (TASLAK filigranı kullanıcı isteğiyle kaldırıldı).
       const yil = Number(teklifTarihiIso.slice(0, 4));
       const { data: siradaki } = await supabase.rpc("teklif_sonraki_no", { p_yil: yil });
       const blob = await pdfUret(
-        { ...formVerisi((siradaki as string) || `SİAM-TKL-${yil}-____`), taslak: true },
+        { ...formVerisi((siradaki as string) || `SİAM-TKL-${yil}-____`) },
         kaseEkle,
         imzaliKase
       );
@@ -604,7 +604,7 @@ export default function TeklifMektubuPage() {
           onClick={onizle}
           disabled={busy || kayitliVeSecimYok}
           className="px-4 py-2 rounded-lg text-sm border bg-white hover:bg-gray-50 disabled:opacity-50"
-          title="Numara ayrılmaz; TASLAK filigranlı önizleme"
+          title="Önizleme — teklif numarası ayrılmaz, kayıt oluşmaz"
         >
           👁️ Önizle
         </button>
