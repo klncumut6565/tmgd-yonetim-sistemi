@@ -71,6 +71,8 @@ const ETIKET_ZEMIN: [number, number, number] = [243, 241, 236]; // F3F1EC
 const KENARLIK: [number, number, number] = [217, 212, 199]; // D9D4C7
 
 const GOVDE_PT = 10.5;
+const HARITA_ARKA_PLAN_GENISLIK = 170; // mm, sayfa ortasında
+const HARITA_ARKA_PLAN_OPAKLIK = 0.15;
 const SATIR = 5.0; // 10,5 pt gövde satır aralığı (mm)
 const PT = 25.4 / 72;
 
@@ -225,6 +227,21 @@ export async function teklifMektubuPdfOlustur(veri: TeklifMektubuVerisi): Promis
   function yeniSayfa() {
     doc.addPage("a4", "portrait");
     y = UST;
+    arkaPlanHaritasi();
+  }
+  /**
+   * Bölge haritası: kapak hariç her sayfada, sayfa ortasında yarı saydam
+   * arka plan. İçerikten önce çizilir (metnin altında kalır); aynı görsel
+   * takma adıyla bir kez gömülür, sayfa başına dosya boyutu artmaz.
+   */
+  function arkaPlanHaritasi() {
+    const hg = HARITA_ARKA_PLAN_GENISLIK;
+    const hh = hg / TEKLIF_HARITA_EN_BOY;
+    doc.saveGraphicsState();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    doc.setGState(new (doc as any).GState({ opacity: HARITA_ARKA_PLAN_OPAKLIK }));
+    doc.addImage(TEKLIF_HARITA, "PNG", (W - hg) / 2, (H - hh) / 2, hg, hh, "harita", "FAST");
+    doc.restoreGraphicsState();
   }
   yeniSayfa();
   /** h mm yer yoksa yeni sayfaya geç. */
@@ -507,22 +524,6 @@ export async function teklifMektubuPdfOlustur(veri: TeklifMektubuVerisi): Promis
       }
     }
     y += toplamH + 4;
-  }
-
-  // Bölge haritası (Word şablonunun sonundaki görsel)
-  {
-    // Word'deki ölçü 102 mm; sayfada kalan yer yetmezse (en çok %25)
-    // küçültülerek aynı sayfaya sığdırılır — yalnız harita için yeni sayfa
-    // açılmasın.
-    let hg = 102;
-    const kalan = ALT - y;
-    if (hg / TEKLIF_HARITA_EN_BOY > kalan && (hg * 0.75) / TEKLIF_HARITA_EN_BOY <= kalan) {
-      hg = kalan * TEKLIF_HARITA_EN_BOY;
-    }
-    const hh = hg / TEKLIF_HARITA_EN_BOY;
-    yer(hh);
-    doc.addImage(TEKLIF_HARITA, "PNG", SOL + (GEN - hg) / 2, y, hg, hh, "harita", "FAST");
-    y += hh;
   }
 
   // ------------------------------------------------------------------
