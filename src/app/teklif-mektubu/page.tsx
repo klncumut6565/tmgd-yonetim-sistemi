@@ -296,10 +296,9 @@ export default function TeklifMektubuPage() {
         imzaliKase
       );
       if (pencere.closed) return;
-      const url = URL.createObjectURL(blob);
-      pencere.document.title = "Teklif Mektubu (Önizleme)";
-      pencere.document.body.innerHTML = `<iframe src="${url}" style="border:0;width:100%;height:100vh" title="Teklif Mektubu"></iframe>`;
-      pencere.document.body.style.margin = "0";
+      // Belge Oluştur'daki gibi PDF sekmede doğrudan açılır. iframe içinde
+      // gösterim iPhone Safari'de yalnız ilk sayfayı gösteriyor, kaydırılamıyordu.
+      pencere.location.href = URL.createObjectURL(blob);
     } catch (e) {
       if (!pencere.closed) pencere.close();
       setError(hataCevir(e as { message?: string }));
