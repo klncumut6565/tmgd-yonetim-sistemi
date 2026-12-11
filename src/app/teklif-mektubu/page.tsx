@@ -381,6 +381,28 @@ export default function TeklifMektubuPage() {
     }
   }
 
+  async function teklifSil(k: TeklifKaydi) {
+    if (
+      !window.confirm(
+        `${k.teklif_no} numaralı teklif (${k.firma_unvani}) kalıcı olarak silinecek.\n\nBu işlem geri alınamaz. Devam edilsin mi?`
+      )
+    )
+      return;
+    setError("");
+    setMesaj("");
+    setBusy(true);
+    try {
+      const { error: e } = await supabase.rpc("teklif_mektubu_sil", { p_id: k.id });
+      if (e) throw e;
+      setGecmis((g) => g.filter((x) => x.id !== k.id));
+      setMesaj(`${k.teklif_no} silindi.`);
+    } catch (e) {
+      setError(hataCevir(e as { message?: string }));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (userLoading) return <div className="p-6 text-gray-500">Yükleniyor...</div>;
   if (!yetkili) {
     return (
@@ -631,6 +653,14 @@ export default function TeklifMektubuPage() {
                       title="Aynı numara ve bilgilerle yeniden indir (kaşe seçimi yukarıdaki kutuya göre)"
                     >
                       ⬇️ Yeniden İndir
+                    </button>
+                    <button
+                      onClick={() => teklifSil(k)}
+                      disabled={busy}
+                      className="ml-2 px-2 py-1 rounded border border-red-300 text-red-600 text-xs hover:bg-red-50 disabled:opacity-50"
+                      title="Teklifi kalıcı olarak sil"
+                    >
+                      🗑️ Sil
                     </button>
                   </td>
                 </tr>
