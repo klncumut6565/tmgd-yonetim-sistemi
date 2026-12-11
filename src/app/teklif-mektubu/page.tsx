@@ -74,9 +74,46 @@ function firmaAdresi(f: Firma): string {
   if (!ilIlce || adres.toLocaleLowerCase("tr").includes((f.city || "").toLocaleLowerCase("tr"))) return adres;
   return adres ? `${adres} ${ilIlce}` : ilIlce;
 }
-function dosyaAdi(no: string, firma: string): string {
-  const temiz = firma.replace(/[^\w\sğüşıöçĞÜŞİÖÇ-]/g, "").trim().replace(/\s+/g, "_").slice(0, 60);
-  return `Teklif_Mektubu_${no.replace(/[^\w-]/g, "_")}_${temiz}.pdf`;
+/** Kısa ad bu sözcüklerden birine gelince biter (unvanın ticari/hukuki kısmı). */
+const UNVAN_DURAK = new Set([
+  "VE", "SAN", "SANAYİ", "SANAYI", "TİC", "TIC", "TİCARET", "TICARET", "LTD", "LİMİTED", "LIMITED",
+  "ŞTİ", "STI", "AŞ", "A.Ş", "A.Ş.", "ANONİM", "ANONIM", "ŞİRKETİ", "SIRKETI", "İTH", "İHR",
+  "İTHALAT", "İHRACAT", "İNŞ", "İNŞAAT", "PAZ", "PAZARLAMA", "KOLL", "KOLLEKTİF",
+]);
+/** Unvanın sonundaki şirket türü sözcükleri; bunlardan sonrası şube/yer bilgisidir. */
+const UNVAN_SON = new Set(["ŞİRKETİ", "SIRKETI", "ŞTİ", "ŞTİ.", "STI", "AŞ", "A.Ş", "A.Ş.", "A.S."]);
+
+/**
+ * Teklif_Mektubu_<kısa ad>[-<şube>].pdf
+ * Örn. "4R ÇEVRE VE ENERJİ SANAYİ VE TİCARET ANONİM ŞİRKETİ LÜLEBURGAZ ŞUBESİ"
+ *   → "Teklif_Mektubu_4R_ÇEVRE-LÜLEBURGAZ ŞUBESİ.pdf"
+ */
+function dosyaAdi(_no: string, firma: string): string {
+  const sozcukler = firma
+    .replace(/[\\/:*?"<>|]/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const buyuk = (w: string) => w.toLocaleUpperCase("tr-TR");
+
+  const kisa: string[] = [];
+  for (const w of sozcukler) {
+    const b = buyuk(w).replace(/[,;]$/, "");
+    // "SAN." ve bitişik "SAN.VE" gibi kısaltmalar da durak sayılır
+    if (UNVAN_DURAK.has(b) || UNVAN_DURAK.has(b.split(".")[0])) break;
+    kisa.push(w.replace(/[,;]$/, ""));
+    if (kisa.length === 3) break;
+  }
+  if (!kisa.length) kisa.push(...sozcukler.slice(0, 2));
+
+  let sonTur = -1;
+  sozcukler.forEach((w, i) => {
+    if (UNVAN_SON.has(buyuk(w).replace(/[,;]$/, ""))) sonTur = i;
+  });
+  const sube = sonTur >= 0 ? sozcukler.slice(sonTur + 1).join(" ").replace(/^[-–,\s]+/, "").trim() : "";
+
+  const ad = kisa.join("_") + (sube ? `-${sube}` : "");
+  return `Teklif_Mektubu_${ad || "Firma"}.pdf`;
 }
 
 export default function TeklifMektubuPage() {
