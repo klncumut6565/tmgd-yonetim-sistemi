@@ -634,7 +634,7 @@ export default function BelgeOlusturForm({ fixedFirmId, initialFirmId, compact =
               const formSayfa = formPdf.getPageCount();
               for (let p = 0; p < formSayfa; p++) {
                 kapakDoc.addPage();
-                baslikTablosuCiz(kapakDoc, firm.name, actualCode, item.name, kSablon, logo, revizyonMetni, p + 2, 1 + formSayfa, kBaslikYuksekligi, kAdLines);
+                baslikTablosuCiz(kapakDoc, firm.name, actualCode, item.name, kSablon, logo, revizyonMetni, p + 1, formSayfa, kBaslikYuksekligi, kAdLines);
               }
             }
             const kapakPdf = await PDFDocument.load(
@@ -2635,7 +2635,7 @@ export async function renderYapilandirilmisBelge(
         ? await import("@/lib/k3FormGorselleri").then((m) => [m.K3_FORM_SAYFA1, m.K3_FORM_SAYFA2])
         : await import("@/lib/k4FormGorselleri").then((m) => [m.K4_FORM_SAYFA1]);
 
-    const toplamSayfa = 1 + gorseller.length; // kapak + içerik sayfaları
+    const toplamSayfa = gorseller.length; // yalnız içerik sayfaları (kapak "Kapak Sayfası"; K1 ve P/T ile aynı)
     const headerAlt = CERCEVE_KENAR + baslikYukseklik + 6;
     const kalanYukseklik = CERCEVE_ALT - headerAlt;
     const kalanGenislik = W - 2 * M;
@@ -2664,7 +2664,7 @@ export async function renderYapilandirilmisBelge(
       // K3 / K4 tüm içerik sayfaları: görselden kırpılan alt başlık (K3 "GÖNDEREN KONTROL DÖKÜMANI",
       // K4 "PAKETLEME KAPSAMINDA KONTROLLER") standart başlık kutusunun alt satırına
       const altSatir = code === "K3" ? "GÖNDEREN KONTROL DÖKÜMANI" : code === "K4" ? "PAKETLEME KAPSAMINDA KONTROLLER" : undefined;
-      baslikTablosuCiz(doc, firmAdi, code, belgeAdi, sablon, logo, bugun, i + 2, toplamSayfa, baslikYukseklik, adLines, undefined, altSatir);
+      baslikTablosuCiz(doc, firmAdi, code, belgeAdi, sablon, logo, bugun, i + 1, toplamSayfa, baslikYukseklik, adLines, undefined, altSatir);
       const y = yerlesim(gorsel);
       doc.addImage(gorsel, "PNG", y.x, y.y, y.w, y.h, undefined, "FAST");
     });
