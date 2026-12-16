@@ -120,6 +120,23 @@ function AdrPageInner() {
   const [results, setResults] = useState<UnRow[]>([]);
   const [searching, setSearching] = useState(false);
   const [selected, setSelected] = useState<UnRow|null>(null);
+  // Özel hüküm detay penceresi (ADR 2025 Bölüm 3.3 metni; ilk tıklamada yüklenir)
+  const [ozelHukum, setOzelHukum] = useState<{ kod: string; metin: string | null } | null>(null);
+  const ozelHukumlerRef = useRef<Record<string, string> | null>(null);
+  async function ozelHukumAc(kod: string) {
+    const anaKod = kod.replace(/[A-Za-z]+$/, "");
+    setOzelHukum({ kod, metin: null });
+    try {
+      if (!ozelHukumlerRef.current) {
+        const m = await import("@/lib/adrOzelHukumler.json");
+        ozelHukumlerRef.current = (m.default ?? m).hukumler as Record<string, string>;
+      }
+      const metin = ozelHukumlerRef.current[anaKod] ?? "Bu özel hükmün metni kaynakta bulunamadı.";
+      setOzelHukum((o) => (o && o.kod === kod ? { kod, metin } : o));
+    } catch {
+      setOzelHukum((o) => (o && o.kod === kod ? { kod, metin: "Özel hüküm metni yüklenemedi." } : o));
+    }
+  }
   const [showDrop, setShowDrop] = useState(false);
   const dropRef = useRef<HTMLDivElement>(null);
   const [calcItems, setCalcItems] = useState<CalcItem[]>([]);
@@ -198,7 +215,7 @@ function AdrPageInner() {
     return ()=>document.removeEventListener("mousedown",h);
   }, []);
 
-  function selectRow(row:UnRow) { setSelected(row); setQuery(`UN ${row.un_number} — ${row.proper_shipping_name.slice(0,60)}`); setShowDrop(false); setResults([]); }
+  function selectRow(row:UnRow) { setOzelHukum(null); setSelected(row); setQuery(`UN ${row.un_number} — ${row.proper_shipping_name.slice(0,60)}`); setShowDrop(false); setResults([]); }
   function addToMix(row:UnRow) { setMixItems(p=>p.find(i=>i.row.un_number===row.un_number)?p:[...p,{row}]); setMixQuery(""); setMixResults([]); setShowMixDrop(false); }
   function addToCalc() { if(!selected) return; const qty=parseFloat(addQty); if(isNaN(qty)||qty<=0) return; setCalcItems(p=>{ const ex=p.find(i=>i.row.un_number===selected.un_number); return ex?p.map(i=>i.row.un_number===selected.un_number?{...i,quantity:i.quantity+qty}:i):[...p,{row:selected,quantity:qty}]; }); }
 
@@ -287,7 +304,7 @@ function AdrPageInner() {
       {tab==="search"&&(
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="space-y-4">
-            <SearchBox q={query} setQ={(s)=>{setQuery(s);setSelected(null);}} res={results} load={searching}
+            <SearchBox q={query} setQ={(s)=>{setQuery(s);setSelected(null);setOzelHukum(null);}} res={results} load={searching}
               showDd={showDrop} setShowDd={setShowDrop} dropRef={dropRef} onSel={selectRow}/>
             {selected&&(
               <div className="border rounded-xl p-5 space-y-3">
@@ -342,9 +359,21 @@ function AdrPageInner() {
                         <div className="text-xs text-gray-400 mb-1">{l}</div>
                         {kodlar.length ? (
                           <div className="flex flex-wrap gap-1">
-                            {kodlar.map((k, i) => (
-                              <span key={`${k}-${i}`} className={`text-xs font-medium px-1.5 py-0.5 rounded border ${renk}`}>{k}</span>
-                            ))}
+                            {kodlar.map((k, i) =>
+                              l.startsWith("Özel Hükümler") ? (
+                                <button
+                                  key={`${k}-${i}`}
+                                  type="button"
+                                  onClick={() => ozelHukumAc(k)}
+                                  title={`Özel hüküm ${k} metnini göster`}
+                                  className={`text-xs font-medium px-1.5 py-0.5 rounded border ${renk} hover:ring-2 hover:ring-amber-300 cursor-pointer ${ozelHukum?.kod === k ? "ring-2 ring-amber-400" : ""}`}
+                                >
+                                  {k}
+                                </button>
+                              ) : (
+                                <span key={`${k}-${i}`} className={`text-xs font-medium px-1.5 py-0.5 rounded border ${renk}`}>{k}</span>
+                              )
+                            )}
                           </div>
                         ) : (
                           <div className="font-medium text-xs">—</div>
@@ -361,6 +390,22 @@ function AdrPageInner() {
               </div>
             )}
           </div>
+          <div className="space-y-6">
+          {ozelHukum && (
+            <div className="border-2 border-amber-300 rounded-xl p-5 bg-amber-50/40">
+              <div className="flex items-start justify-between gap-3 mb-3">
+                <h2 className="font-bold text-sm">
+                  Özel Hüküm {ozelHukum.kod}
+                  {selected && <span className="font-normal text-gray-500"> · UN {selected.un_number}</span>}
+                </h2>
+                <button type="button" onClick={() => setOzelHukum(null)} className="text-gray-400 hover:text-gray-700 text-lg leading-none" title="Kapat">✕</button>
+              </div>
+              <div className="text-xs text-gray-800 whitespace-pre-wrap leading-relaxed max-h-[60vh] overflow-y-auto pr-1">
+                {ozelHukum.metin ?? "Yükleniyor…"}
+              </div>
+              <div className="mt-3 pt-2 border-t text-[10px] text-gray-500">Kaynak: ADR 2025, Bölüm 3.3</div>
+            </div>
+          )}
           <div className="border rounded-xl p-5">
             <h2 className="font-bold mb-3 text-sm">Veritabanı Kapsamı (ADR_A_TABLOSU.xlsx)</h2>
             <div className="space-y-1.5">
@@ -381,6 +426,7 @@ function AdrPageInner() {
               ))}
               <div className="pt-2 border-t text-xs font-bold text-gray-600">Toplam: 2.939 madde</div>
             </div>
+          </div>
           </div>
         </div>
       )}
