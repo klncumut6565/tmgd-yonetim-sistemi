@@ -331,6 +331,28 @@ function AdrPageInner() {
                     </div>
                   ):null)}
                 </div>
+                {/* A Tablosu 6. sütun (Özel Hükümler) ve 8. sütun (Ambalajlama Talimatı) */}
+                <div className="space-y-2 text-sm">
+                  {([["Özel Hükümler (6)", selected.special_provisions, "bg-amber-50 text-amber-800 border-amber-200"],
+                    ["Ambalajlama Talimatı (8)", selected.packing_instruction, "bg-blue-50 text-blue-800 border-blue-200"],
+                  ] as [string, string | null | undefined, string][]).map(([l, v, renk]) => {
+                    const kodlar = (v ?? "").split(/[\s,;]+/).map((k) => k.trim()).filter(Boolean);
+                    return (
+                      <div key={l} className="bg-gray-50 rounded-lg p-2.5">
+                        <div className="text-xs text-gray-400 mb-1">{l}</div>
+                        {kodlar.length ? (
+                          <div className="flex flex-wrap gap-1">
+                            {kodlar.map((k, i) => (
+                              <span key={`${k}-${i}`} className={`text-xs font-medium px-1.5 py-0.5 rounded border ${renk}`}>{k}</span>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="font-medium text-xs">—</div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
                 <div className="flex gap-2 pt-2 border-t">
                   <input type="number" min="0.1" step="0.1" value={addQty} onChange={e=>setAddQty(e.target.value)} className="border rounded p-2 w-24 text-sm" placeholder="kg/L"/>
                   <button onClick={addToCalc} className="flex-1 px-3 py-2 rounded bg-black text-white text-sm">+ Muafiyet Hesabına Ekle</button>

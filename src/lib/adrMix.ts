@@ -17,6 +17,10 @@ export type UnRow = {
   hazard_no: string | null; labels: string | null;
   transport_category: string | null;
   limited_quantity: string | null; excepted_quantity: string | null;
+  /** A Tablosu 6. sütun (ör. "274 601 640C"); yalnız gösterim. */
+  special_provisions?: string | null;
+  /** A Tablosu 8. sütun (ör. "P001 IBC02 R001"); yalnız gösterim. */
+  packing_instruction?: string | null;
 };
 export type CalcItem = { row: UnRow; quantity: number };
 export type MixItem  = { row: UnRow };
