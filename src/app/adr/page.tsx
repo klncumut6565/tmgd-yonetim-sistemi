@@ -347,7 +347,7 @@ function AdrPageInner() {
                 ["4.3","Su Temas Tehlikeli",127],["5.1","Yükseltgeyiciler",172],
                 ["5.2","Organik Peroksitler",21],["6.1","Zehirli Maddeler",726],
                 ["6.2","Bulaşıcı Maddeler",11],["7","Radyoaktif",25],
-                ["8","Aşındırıcılar",368],["9","Çeşitli",51]] as [string,string,number][]).map(([cls,lbl,cnt])=>(
+                ["8","Aşındırıcılar",368],["9","Muhtelif Tehlikeli Madde",51]] as [string,string,number][]).map(([cls,lbl,cnt])=>(
                 <div key={cls} className="flex items-center gap-2">
                   <span className={`text-xs px-1.5 py-0.5 rounded w-8 text-center font-bold ${CLASS_COLOR[cls]||"bg-gray-100"}`}>{cls}</span>
                   <span className="text-xs text-gray-600 flex-1">{lbl}</span>
