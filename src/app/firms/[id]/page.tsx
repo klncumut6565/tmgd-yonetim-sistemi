@@ -34,6 +34,7 @@ import BelgeOlusturForm from "@/components/BelgeOlusturForm";
 import DateInput from "@/components/DateInput";
 import FirmAuditTab from "@/components/audit/FirmAuditTab";
 import FirmNotesTab from "@/components/notes/FirmNotesTab";
+import FirmBelgeBildirimleri from "@/components/notes/FirmBelgeBildirimleri";
 import { firmaLogoAdresi, logoKucukKopyaYukle } from "@/lib/depoOnbellek";
 import {
   VEHICLE_FIELDS,
@@ -1309,6 +1310,7 @@ function FirmDetailInner({
 
       {/* BELGE TAKİP — faaliyete göre şekillenen akordeon liste */}
       {tab === "belge_takip" && (
+        <>
         <div className="flex flex-col lg:flex-row gap-6 items-stretch lg:items-start">
           {/* SOL: belge takip listesi */}
           <div className="flex-1 min-w-0 max-w-5xl">
@@ -1684,6 +1686,12 @@ function FirmDetailInner({
           </>
           )}
         </div>
+        {/* Belge Bildirimleri (Notlar sekmesinden taşındı): Belge Takip'i
+            gören tüm roller görür; veriler RLS ile kendi firmasıyla sınırlı. */}
+        <div className="mt-6 max-w-5xl">
+          <FirmBelgeBildirimleri firmId={id} />
+        </div>
+        </>
       )}
 
       {/* BELGELER — firmanın Belge Takip üzerinden yüklediği TÜM dosyaların

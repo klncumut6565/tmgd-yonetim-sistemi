@@ -249,7 +249,7 @@ export default function FirmBelgeBildirimleri({ firmId }: { firmId: string }) {
   const gecmis = [...suruculer, ...araclar, ...belgeler].filter((k) => k.days_left < 0).length;
 
   return (
-    <aside className="border rounded-xl p-4 bg-white lg:sticky lg:top-4">
+    <aside className="border rounded-xl p-4 bg-white">
       <style>{YANIP_SONME_CSS}</style>
       <div className="flex items-center justify-between mb-1">
         <h3 className="font-bold">🔔 Belge Bildirimleri</h3>
