@@ -130,6 +130,90 @@ export default function MevzuatPage() {
     else window.open(data.signedUrl, "_blank");
   }
 
+  /**
+   * Asistanın arayabilmesi için PDF metnini sayfa sayfa çıkarıp kaydeder ve
+   * metin_durumu'nu günceller. Yeni yüklemede ve "Metni Çıkar"da kullanılır.
+   * Belgenin DOSYASINA dokunulmaz; yalnız mevzuat_metin satırları yazılır
+   * (yeniden çıkarmada önce o belgenin eski metin satırları temizlenir).
+   */
+  async function metinCikarVeKaydet(
+    mevzuatId: string,
+    pdf: File
+  ): Promise<"tamam" | "desteklenmiyor" | "hata"> {
+    const pdfMi = (pdf.type || "").includes("pdf") || /\.pdf$/i.test(pdf.name);
+    if (!pdfMi) {
+      await supabase.from("mevzuat").update({ metin_durumu: "desteklenmiyor" }).eq("id", mevzuatId);
+      return "desteklenmiyor";
+    }
+    try {
+      setMetinIlerleme("Metin çıkarılıyor...");
+      const { sayfalar, toplamSayfa } = await pdfMetniCikar(pdf, (islenen, toplam) => {
+        setMetinIlerleme(`Metin çıkarılıyor... ${islenen}/${toplam} sayfa`);
+      });
+      if (sayfalar.length === 0) {
+        // Taranmış (görüntü) PDF'lerde metin katmanı yoktur
+        await supabase
+          .from("mevzuat")
+          .update({ metin_durumu: "desteklenmiyor", sayfa_sayisi: toplamSayfa })
+          .eq("id", mevzuatId);
+        return "desteklenmiyor";
+      }
+      const { error: silErr } = await supabase.from("mevzuat_metin").delete().eq("mevzuat_id", mevzuatId);
+      if (silErr) throw silErr;
+      // Büyük belgelerde tek seferde binlerce satır göndermemek için parçalar hâlinde
+      const PARCA = 50;
+      for (let i = 0; i < sayfalar.length; i += PARCA) {
+        setMetinIlerleme(`Metin kaydediliyor... ${Math.min(i + PARCA, sayfalar.length)}/${sayfalar.length} sayfa`);
+        const dilim = sayfalar.slice(i, i + PARCA).map((sf) => ({
+          mevzuat_id: mevzuatId,
+          sayfa_no: sf.sayfa_no,
+          icerik: sf.icerik,
+        }));
+        const { error: insErr } = await supabase.from("mevzuat_metin").insert(dilim);
+        if (insErr) throw insErr;
+      }
+      await supabase
+        .from("mevzuat")
+        .update({ metin_durumu: "tamam", sayfa_sayisi: toplamSayfa })
+        .eq("id", mevzuatId);
+      return "tamam";
+    } catch {
+      await supabase.from("mevzuat").update({ metin_durumu: "hata" }).eq("id", mevzuatId);
+      return "hata";
+    } finally {
+      setMetinIlerleme("");
+    }
+  }
+
+  /** Metni okunmamış (bekliyor / hata) mevcut belge için metni sonradan çıkarır. */
+  const [metinIslenenId, setMetinIslenenId] = useState<string | null>(null);
+  async function metniCikar(m: Mevzuat) {
+    if (metinIslenenId) return;
+    setMetinIslenenId(m.id);
+    setError("");
+    setMesaj("");
+    try {
+      const { data: blob, error: dlErr } = await supabase.storage.from("mevzuat").download(m.file_path);
+      if (dlErr || !blob) throw new Error(dlErr?.message ?? "dosya indirilemedi");
+      const dosyaNesnesi = new File([blob], m.file_name || "belge.pdf", {
+        type: m.mime_type || blob.type || "application/pdf",
+      });
+      const sonuc = await metinCikarVeKaydet(m.id, dosyaNesnesi);
+      setMesaj(
+        sonuc === "tamam"
+          ? `✓ "${m.baslik}" metni işlendi — asistan artık bu belgede arama yapabilir.`
+          : sonuc === "desteklenmiyor"
+            ? `"${m.baslik}": metin katmanı yok (taranmış görüntü olabilir) — asistan okuyamaz.`
+            : `"${m.baslik}": metin çıkarılamadı.`
+      );
+    } catch (e) {
+      setError("Metin çıkarılamadı: " + ((e as Error)?.message ?? "bilinmeyen hata"));
+    } finally {
+      setMetinIslenenId(null);
+      yukle();
+    }
+  }
+
   async function kaydet() {
     if (!baslik.trim()) { setMesaj("Başlık zorunlu."); return; }
     if (!dosya) { setMesaj("Dosya seç."); return; }
@@ -185,48 +269,16 @@ export default function MevzuatPage() {
     // Asistanın bu belgeden cevap verebilmesi için metin sayfa sayfa
     // çıkarılıp kaydedilir. Tarayıcıda yapılıyor: dosya zaten burada,
     // sunucuya ikinci kez göndermeye ve zaman aşımı riskine gerek yok.
-    if ((dosya.type || "").includes("pdf")) {
-      try {
-        setMetinIlerleme("Metin çıkarılıyor...");
-        const { sayfalar, toplamSayfa } = await pdfMetniCikar(dosya, (islenen, toplam) => {
-          setMetinIlerleme(`Metin çıkarılıyor... ${islenen}/${toplam} sayfa`);
-        });
-
-        if (sayfalar.length > 0) {
-          // Büyük belgelerde tek seferde binlerce satır göndermemek için
-          // parçalar hâlinde yaz
-          const PARCA = 50;
-          for (let i = 0; i < sayfalar.length; i += PARCA) {
-            const dilim = sayfalar.slice(i, i + PARCA).map((sf) => ({
-              mevzuat_id: yeniId,
-              sayfa_no: sf.sayfa_no,
-              icerik: sf.icerik,
-            }));
-            await supabase.from("mevzuat_metin").insert(dilim);
-          }
-          await supabase
-            .from("mevzuat")
-            .update({ metin_durumu: "tamam", sayfa_sayisi: toplamSayfa })
-            .eq("id", yeniId);
-          setMesaj(`✓ Mevzuat eklendi. ${sayfalar.length} sayfa metin işlendi — asistan bu belgeden cevap verebilir.`);
-        } else {
-          // Taranmış (görüntü) PDF'lerde metin katmanı yoktur
-          await supabase
-            .from("mevzuat")
-            .update({ metin_durumu: "desteklenmiyor", sayfa_sayisi: toplamSayfa })
-            .eq("id", yeniId);
-          setMesaj("✓ Mevzuat eklendi. Ancak metin çıkarılamadı (taranmış görüntü olabilir) — asistan bu belgeyi okuyamaz.");
-        }
-      } catch {
-        await supabase.from("mevzuat").update({ metin_durumu: "hata" }).eq("id", yeniId);
-        setMesaj("✓ Mevzuat eklendi, ancak metin çıkarılamadı — belge yine de indirilebilir.");
-      } finally {
-        setMetinIlerleme("");
-      }
-    } else {
-      await supabase.from("mevzuat").update({ metin_durumu: "desteklenmiyor" }).eq("id", yeniId);
-      setMesaj("✓ Mevzuat eklendi. (Metin araması yalnızca PDF için çalışır.)");
-    }
+    const sonuc = await metinCikarVeKaydet(yeniId, dosya);
+    setMesaj(
+      sonuc === "tamam"
+        ? "✓ Mevzuat eklendi. Metin işlendi — asistan bu belgeden cevap verebilir."
+        : sonuc === "desteklenmiyor"
+          ? (dosya.type || "").includes("pdf")
+            ? "✓ Mevzuat eklendi. Ancak metin çıkarılamadı (taranmış görüntü olabilir) — asistan bu belgeyi okuyamaz."
+            : "✓ Mevzuat eklendi. (Metin araması yalnızca PDF için çalışır.)"
+          : "✓ Mevzuat eklendi, ancak metin çıkarılamadı — belge yine de indirilebilir."
+    );
 
     setBaslik(""); setSayiNo(""); setYayimTarihi(""); setAciklama(""); setDosya(null);
     if (dosyaRef.current) dosyaRef.current.value = "";
@@ -444,7 +496,7 @@ export default function MevzuatPage() {
                               ? "⚠ metin yok (asistan okuyamaz)"
                               : m.metin_durumu === "hata"
                                 ? "⚠ metin çıkarılamadı"
-                                : null,
+                                : "⚠ metin okunmadı (asistan arayamaz)",
                         ]
                           .filter(Boolean)
                           .join(" · ")}
@@ -453,6 +505,16 @@ export default function MevzuatPage() {
                         <p className="text-xs text-gray-400 mt-0.5">{m.aciklama}</p>
                       )}
                     </button>
+                    {yonetici && m.metin_durumu !== "tamam" && m.metin_durumu !== "desteklenmiyor" && (
+                      <button
+                        onClick={() => metniCikar(m)}
+                        disabled={!!metinIslenenId}
+                        className="text-xs px-2 py-1 border rounded text-indigo-700 border-indigo-300 hover:bg-indigo-50 shrink-0 disabled:opacity-50"
+                        title="PDF metnini okuyup asistanın aramasına ekler (dosya değişmez)"
+                      >
+                        {metinIslenenId === m.id ? metinIlerleme || "İşleniyor..." : "🔍 Metni Çıkar"}
+                      </button>
+                    )}
                     {yonetici && (
                       <button
                         onClick={() => sil(m)}

@@ -60,7 +60,26 @@ function GonderIkonu({ className = "w-[18px] h-[18px]" }: { className?: string }
   );
 }
 
-type DisplayMessage = ChatMessage & { id: string; pending?: boolean; error?: boolean };
+type MevzuatKaynagi = { id: string; baslik: string; sayi_no: string | null; tarih: string | null; sayfa: number; dosya: string | null };
+type DisplayMessage = ChatMessage & { id: string; pending?: boolean; error?: boolean; kaynaklar?: MevzuatKaynagi[] };
+
+/** Mevzuat kaynağını yeni sekmede ilgili sayfasında açar (imzalı URL, 1 saat). */
+async function kaynakAc(k: MevzuatKaynagi) {
+  if (!k.dosya) return;
+  const pencere = window.open("", "_blank");
+  const { data } = await supabase.storage.from("mevzuat").createSignedUrl(k.dosya, 3600);
+  if (!data?.signedUrl) {
+    pencere?.close();
+    return;
+  }
+  const url = `${data.signedUrl}#page=${k.sayfa}`;
+  if (pencere) pencere.location.href = url;
+  else window.open(url, "_blank");
+}
+
+function kaynakTarih(t: string | null) {
+  return t ? t.slice(0, 10).split("-").reverse().join(".") : "";
+}
 
 function useCurrentFirm() {
   const pathname = usePathname();
@@ -686,7 +705,12 @@ export default function ADRAssistantWidget() {
       } else {
         setMessages((prev) => [
           ...prev,
-          { id: crypto.randomUUID(), role: "assistant", content: json.answer },
+          {
+            id: crypto.randomUUID(),
+            role: "assistant",
+            content: json.answer,
+            kaynaklar: Array.isArray(json.kaynaklar) ? (json.kaynaklar as MevzuatKaynagi[]) : undefined,
+          },
         ]);
         // Yazılı asistan araç çalıştırmış olabilir (ör. takvime ziyaret ekleme):
         // açık olan Firma Takvimi verisini yenilesin.
@@ -942,6 +966,27 @@ export default function ADRAssistantWidget() {
               }
             >
               {m.content}
+              {m.role === "assistant" && m.kaynaklar && m.kaynaklar.length > 0 && (
+                <div className="mt-2 pt-2 border-t border-indigo-100 text-xs whitespace-normal">
+                  <div className="text-gray-500 mb-1">📚 Yüklü mevzuattan ilgili bölümler:</div>
+                  <ul className="space-y-0.5">
+                    {m.kaynaklar.map((k, j) => (
+                      <li key={`${k.id}-${k.sayfa}-${j}`}>
+                        <button
+                          type="button"
+                          onClick={() => kaynakAc(k)}
+                          className="text-left text-indigo-700 hover:underline"
+                          title="Belgeyi bu sayfada aç"
+                        >
+                          [{j + 1}] {k.baslik}
+                          {k.sayi_no ? ` (${k.sayi_no})` : ""}
+                          {k.tarih ? `, ${kaynakTarih(k.tarih)}` : ""} — sayfa {k.sayfa}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           </div>
         ))}

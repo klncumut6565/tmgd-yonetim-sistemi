@@ -90,27 +90,76 @@ export async function POST(req: NextRequest) {
   // alınır. Böylece asistan kendi eğitim bilgisinden değil, resmî metinden
   // konuşur ve kaynak gösterebilir.
   let mevzuatContext = ''
+  // Cevabın altında tıklanabilir kaynak olarak gösterilir (modelden bağımsız).
+  let kaynaklar: { id: string; baslik: string; sayi_no: string | null; tarih: string | null; sayfa: number; dosya: string | null }[] = []
   try {
+    // Yüklü belge listesi (az sayıda kayıt): asistan neyin yüklü ve hangisinin
+    // en güncel olduğunu bilsin; arama sonuçlarına yayım tarihi eklensin.
+    const { data: belgeler } = await supabase
+      .from('mevzuat')
+      .select('id, baslik, tur, sayi_no, yayim_tarihi, metin_durumu, file_path')
+      .order('yayim_tarihi', { ascending: false, nullsFirst: false })
+      .limit(60)
+    const belgeListesi = (belgeler ?? []) as {
+      id: string
+      baslik: string
+      tur: string | null
+      sayi_no: string | null
+      yayim_tarihi: string | null
+      metin_durumu: string | null
+      file_path: string | null
+    }[]
+    const tarihYaz = (t: string | null) => (t ? t.slice(0, 10).split('-').reverse().join('.') : 'tarih yok')
+    const tarihMap = new Map(belgeListesi.map((b) => [b.id, b.yayim_tarihi]))
+    const dosyaMap = new Map(belgeListesi.map((b) => [b.id, b.file_path]))
+
     const { data: parcalar } = await supabase.rpc('mevzuat_ara', {
       p_sorgu: question,
       p_limit: 4,
     })
+    const bulunan = (parcalar ?? []) as {
+      mevzuat_id: string
+      baslik: string
+      tur: string
+      sayi_no: string | null
+      sayfa_no: number
+      icerik: string
+    }[]
 
-    if (parcalar && parcalar.length > 0) {
+    if (belgeListesi.length > 0) {
       mevzuatContext =
-        'YÜKLÜ MEVZUAT BELGELERİNDEN İLGİLİ BÖLÜMLER:\n' +
-        (parcalar as {
-          baslik: string
-          tur: string
-          sayi_no: string | null
-          sayfa_no: number
-          icerik: string
-        }[])
+        'SİSTEME YÜKLÜ MEVZUAT BELGELERİ (yeniden eskiye):\n' +
+        belgeListesi
+          .map(
+            (b) =>
+              `- ${b.baslik.replace(/\s+/g, ' ').trim()}${b.sayi_no ? ` (${b.sayi_no})` : ''} — yayım: ${tarihYaz(b.yayim_tarihi)}${
+                b.metin_durumu === 'tamam' ? '' : ' [metni henüz aranabilir değil]'
+              }`
+          )
+          .join('\n')
+    }
+
+    if (bulunan.length > 0) {
+      kaynaklar = bulunan.map((p) => ({
+        id: p.mevzuat_id,
+        baslik: p.baslik.replace(/\s+/g, ' ').trim(),
+        sayi_no: p.sayi_no,
+        tarih: tarihMap.get(p.mevzuat_id) ?? null,
+        sayfa: p.sayfa_no,
+        dosya: dosyaMap.get(p.mevzuat_id) ?? null,
+      }))
+      mevzuatContext +=
+        '\n\nYÜKLÜ MEVZUAT BELGELERİNDEN İLGİLİ BÖLÜMLER:\n' +
+        bulunan
           .map(
             (p, i) =>
-              `[${i + 1}] ${p.baslik}${p.sayi_no ? ` (${p.sayi_no})` : ''} — sayfa ${p.sayfa_no}:\n${p.icerik}`
+              `[${i + 1}] ${p.baslik.replace(/\s+/g, ' ').trim()}${p.sayi_no ? ` (${p.sayi_no})` : ''}, yayım: ${tarihYaz(
+                tarihMap.get(p.mevzuat_id) ?? null
+              )} — sayfa ${p.sayfa_no}:\n${p.icerik}`
           )
           .join('\n\n')
+    } else if (belgeListesi.length > 0) {
+      mevzuatContext += '\n\n(Bu soru için yüklü mevzuat metinlerinde eşleşen bölüm BULUNAMADI.)'
     }
   } catch {
     // Migration 038 çalıştırılmamışsa veya arama başarısızsa sessizce geç —
@@ -142,7 +191,11 @@ KURALLAR:
 - KARIŞIK YÜKLEME UYUMLULUĞU (bir aracta iki farklı maddenin birlikte taşınıp taşınamayacağı) sorularına SEN KESİN HÜKÜM VERMEZSİN — bunun yerine aşağıdaki EYLEM sistemiyle gerçek uyumluluk aracını (ADR 7.5.2 matrisi) açarsın.
 - Regülasyon maddesi numarası verirken kesin değilsen belirt.
 - Kısa, pratik, TMGD'nin günlük işine yarayacak şekilde cevap ver.
-- Sana "YÜKLÜ MEVZUAT BELGELERİNDEN İLGİLİ BÖLÜMLER" verilmişse cevabını ÖNCELİKLE o metne dayandır ve sonunda kaynağı belirt (örn. "Kaynak: [1] Tehlikeli Madde Yönetmeliği, sayfa 12"). Verilen bölümlerde cevap yoksa bunu açıkça söyle, uydurma.
+- MEVZUAT KURALLARI (KRİTİK):
+  • Sana "YÜKLÜ MEVZUAT BELGELERİNDEN İLGİLİ BÖLÜMLER" verilmişse cevabını ÖNCELİKLE o metne dayandır. Cevabın SONUNA kaynağı şu biçimde yaz: "Kaynak: [1] <belge adı> (<sayı>, <yayım tarihi>), sayfa <n>".
+  • Aynı konuda birden fazla belge varsa YAYIM TARİHİ EN YENİ OLAN geçerlidir; yeni belge (ör. değişiklik kanunu) eski düzenlemeyi değiştirmişse bunu belirt ve eski bilgiyi güncelmiş gibi verme.
+  • Yüklü belgelerde cevap bulunamadıysa bunu AÇIKÇA söyle ("Bu bilgi sisteme yüklü mevzuatta bulunamadı."). Genel bilgiyle cevap verirsen "Genel bilgidir, güncelliği resmî kaynaktan teyit edilmelidir." uyarısını MUTLAKA ekle; kaynak/sayı/tarih UYDURMA.
+  • "SİSTEME YÜKLÜ MEVZUAT BELGELERİ" listesinde yer alan bir belge sorulursa onun yüklü olduğunu bil; "[metni henüz aranabilir değil]" işaretliyse içeriğini okuyamadığını söyle.
 - CÜMLELERİNİ MUTLAKA TAMAMLA. Uzun bir konuyu anlatman gerekiyorsa az madde yaz ama her cümleyi bitir — yarım kalmış cümle bırakma. Anlatım uzayacaksa özetle, kesme.
 - SEN VERİ/KAYIT SİLEMEZSİN. Kullanıcı bir şeyi silmeni isterse KESİNLİKLE reddet ve "Silme işlemi güvenlik nedeniyle asistan üzerinden yapılamaz, ilgili sayfadan manuel yapman gerekiyor" de. Aşağıdaki eylem listesinde silme YOKTUR ve asla olmayacaktır.
 
@@ -425,6 +478,7 @@ Eylem bloğu yazıyorsan MUTLAKA üç ters tırnakla KAPAT — kapatmazsan blok 
   return NextResponse.json({
     ok: true,
     answer: finalAnswer,
+    kaynaklar,
     action,
     provider_used: result.provider,
     fallback_errors: result.errors,
