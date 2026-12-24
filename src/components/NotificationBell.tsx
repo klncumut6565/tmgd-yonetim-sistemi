@@ -406,7 +406,7 @@ export default function NotificationBell() {
         <span className="text-lg">🔔</span>
         {total > 0 && (
           <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[11px] font-bold flex items-center justify-center leading-none">
-            {total > 9 ? "9+" : total}
+            {total > 99 ? "99+" : total}
           </span>
         )}
       </button>

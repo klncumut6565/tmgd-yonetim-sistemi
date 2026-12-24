@@ -127,11 +127,12 @@ export default function FirmBelgeBildirimleri({ firmId }: { firmId: string }) {
 
   useEffect(() => {
     let iptal = false;
-    async function load() {
-      setLoading(true);
+    async function load(sessiz = false) {
+      // Sessiz yenilemede (odak dönüşü) yükleniyor göstergesi ve yanıp sönme yok
+      if (!sessiz) setLoading(true);
       setError("");
 
-      const [drvRes, vehRes, docRes, s2Res] = await Promise.all([
+      const [drvRes, vehRes, docRes, s2Res, ek4Res] = await Promise.all([
         supabase
           .from("drivers")
           .select("id, first_name, last_name, adr_valid_until, driving_license_valid_until")
@@ -155,10 +156,28 @@ export default function FirmBelgeBildirimleri({ firmId }: { firmId: string }) {
           .eq("firm_id", firmId)
           .eq("code", "S2")
           .not("valid_until", "is", null),
+        // Ek-4 (Araç Muayenesi) yüklemelerinin TÜM tarihleri: yeni yüklenen
+        // muayene uzak tarihli olsa bile araç kartındaki eski tarihi geçersiz kılar.
+        supabase
+          .from("firm_arac_evrak_dosyalari")
+          .select("vehicle_id, gecerlilik_tarihi")
+          .eq("firm_id", firmId)
+          .eq("belge_turu", "arac_muayene")
+          .not("gecerlilik_tarihi", "is", null),
       ]);
       if (iptal) return;
 
-      const hata = [drvRes, vehRes, docRes, s2Res].find((r) => r.error)?.error;
+      const hata = [drvRes, vehRes, docRes, s2Res, ek4Res].find((r) => r.error)?.error;
+
+      // Araç başına en yeni Ek-4 muayene tarihi
+      const sonEk4 = new Map<string, string>();
+      for (const r of (ek4Res.data as Record<string, any>[]) || []) {
+        const vid = String(r.vehicle_id ?? "");
+        const t = String(r.gecerlilik_tarihi ?? "");
+        if (!vid || !t) continue;
+        const onceki = sonEk4.get(vid);
+        if (!onceki || t > onceki) sonEk4.set(vid, t);
+      }
       if (hata) setError("Bildirimler kısmen yüklenemedi: " + hata.message);
 
       // ---- Sürücüler: SRC-5 (ADR) + Ehliyet --------------------------------
@@ -187,9 +206,13 @@ export default function FirmBelgeBildirimleri({ firmId }: { firmId: string }) {
             veh.push({ id: `veh-adr-${v.id}`, label: plaka, docType: "ADR Belgesi", valid_until: String(v.adr_valid_until), days_left: g });
         }
         if (v.inspection_valid_until) {
-          const g = daysLeft(String(v.inspection_valid_until));
+          // Geçerli muayene tarihi: araç kartı ile Ek-4 yüklemelerinin en yenisi
+          const ek4 = sonEk4.get(String(v.id));
+          const kart = String(v.inspection_valid_until);
+          const gecerli = ek4 && ek4 > kart ? ek4 : kart;
+          const g = daysLeft(gecerli);
           if (g <= GENEL_UYARI_GUN)
-            veh.push({ id: `veh-insp-${v.id}`, label: plaka, docType: "Muayene", valid_until: String(v.inspection_valid_until), days_left: g });
+            veh.push({ id: `veh-insp-${v.id}`, label: plaka, docType: "Muayene", valid_until: gecerli, days_left: g });
         }
       }
 
@@ -207,6 +230,9 @@ export default function FirmBelgeBildirimleri({ firmId }: { firmId: string }) {
         if (plakali) {
           const k: Kalem = { id: `arac-evrak-${b.id}`, label: plakali[2], docType: plakali[1], valid_until: String(b.expiry_date), days_left: g };
           if (muayeneMi(k.docType)) {
+            // Aynı plakaya daha yeni tarihli Ek-4 yüklenmişse eski dosya uyarı üretmez
+            const plakaAraclari = ((vehRes.data as Record<string, any>[]) || []).filter((v) => String(v.plate_number ?? "") === k.label);
+            if (plakaAraclari.some((v) => (sonEk4.get(String(v.id)) ?? "") > k.valid_until.slice(0, 10))) continue;
             const i = veh.findIndex((v) => v.label === k.label && muayeneMi(v.docType));
             if (i >= 0) {
               if (new Date(k.valid_until) > new Date(veh[i].valid_until)) veh[i] = k;
@@ -231,11 +257,20 @@ export default function FirmBelgeBildirimleri({ firmId }: { firmId: string }) {
       setAraclar(veh.sort(sirala));
       setBelgeler(blg.sort(sirala));
       setLoading(false);
-      if (drv.length + veh.length + blg.length > 0) setYanip(true);
+      if (!sessiz && drv.length + veh.length + blg.length > 0) setYanip(true);
     }
     load();
+    // Anlık güncelleme: sekmeye/pencereye geri dönülünce yeniden yüklenir
+    // (başka sekmede/menüde belge güncellendiyse eski uyarı kalmasın).
+    const yenile = () => {
+      if (document.visibilityState === "visible") load(true);
+    };
+    window.addEventListener("focus", yenile);
+    document.addEventListener("visibilitychange", yenile);
     return () => {
       iptal = true;
+      window.removeEventListener("focus", yenile);
+      document.removeEventListener("visibilitychange", yenile);
     };
   }, [firmId]);
 
