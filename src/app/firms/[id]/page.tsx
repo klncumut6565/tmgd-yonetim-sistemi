@@ -361,6 +361,8 @@ function FirmDetailInner({
   const [belgeler, setBelgeler] = useState<BelgeRow[]>([]);
   const [belgeLoading, setBelgeLoading] = useState(false);
   const [openSection, setOpenSection] = useState<string | null>(null);
+  // Bildirimden gelinince vurgulanacak kayıt: ?vurgu=bt:AS3 | ae:arac_muayene | vehicles:<id> | drivers:<id>
+  const vurgu = searchParams.get("vurgu");
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [fileMsg, setFileMsg] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -498,6 +500,54 @@ function FirmDetailInner({
     if (!firm) return [];
     return buildChecklist(firm.activities || [], firm.contract_start);
   }, [firm]);
+
+  // ---- Bildirimden gelinen kaydı vurgula -----------------------------------
+  // Belge Takip maddesinin bölümü kapalıysa açılır.
+  useEffect(() => {
+    if (!vurgu || !vurgu.startsWith("bt:") || tab !== "belge_takip") return;
+    const kod = vurgu.slice(3);
+    const sec = sections.find((sc) => sc.items.some((it) => it.code === kod));
+    if (sec) setOpenSection(sec.key);
+  }, [vurgu, tab, sections]);
+
+  // Hedef satır/kart ekrana gelince ortalanır ve turuncu çerçeveyle ~6 sn
+  // vurgulanır. Satırlar data-vurgu niteliği taşır (Belge Takip, Araç Evrakı,
+  // Araçlar ve Sürücüler listeleri). Veri geç yüklenebildiği için kısa süre beklenir.
+  useEffect(() => {
+    if (!vurgu) return;
+    let bitti = false;
+    let temizle: (() => void) | null = null;
+    const bas = Date.now();
+    const ara = setInterval(() => {
+      if (bitti) return;
+      const sec = `[data-vurgu="${vurgu.replace(/["\\]/g, "")}"]`;
+      const el = document.querySelector<HTMLElement>(sec);
+      if (!el) {
+        if (Date.now() - bas > 10000) clearInterval(ara);
+        return;
+      }
+      bitti = true;
+      clearInterval(ara);
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      const eski = { outline: el.style.outline, offset: el.style.outlineOffset, bg: el.style.backgroundColor, tr: el.style.transition };
+      el.style.transition = "outline-color 0.6s, background-color 0.6s";
+      el.style.outline = "3px solid #f97316";
+      el.style.outlineOffset = "2px";
+      el.style.backgroundColor = "#fff7ed";
+      const t = setTimeout(() => {
+        el.style.outline = eski.outline;
+        el.style.outlineOffset = eski.offset;
+        el.style.backgroundColor = eski.bg;
+        el.style.transition = eski.tr;
+      }, 6000);
+      temizle = () => clearTimeout(t);
+    }, 300);
+    return () => {
+      bitti = true;
+      clearInterval(ara);
+      temizle?.();
+    };
+  }, [vurgu, tab, aracAltSekme, surucuAltSekme, openSection]);
 
   const doneSet = useMemo(() => {
     const s = new Set<string>();
@@ -1417,7 +1467,7 @@ function FirmDetailInner({
                           /^[PTKL]\d/.test(it.code) || it.code === "YFR" || it.code === "G4" || it.code === "D3" || it.code === "D4" || it.code === "D5";
 
                         return (
-                          <div key={itemKey} className="px-4 py-2 text-sm hover:bg-gray-50">
+                          <div key={itemKey} data-vurgu={`bt:${it.code}`} className="px-4 py-2 text-sm hover:bg-gray-50">
                             {/* sm:flex-wrap — dar alanda tarih / dosya alanları üst üste
                                 binmek yerine alt satıra geçer. */}
                             <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-x-3 sm:gap-y-1.5">

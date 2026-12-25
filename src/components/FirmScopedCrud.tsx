@@ -657,6 +657,7 @@ export default function FirmScopedCrud({
                   filteredRows.map((row) => (
                     <tr
                       key={row.id}
+                      data-vurgu={`${table}:${row.id}`}
                       onClick={() => {
                         if (notepadField) openNotepad(row);
                         if (dosyaEki) {

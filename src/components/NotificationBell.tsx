@@ -20,6 +20,9 @@ type PendingUser = {
   email: string | null;
 };
 
+/** Bildirimin geldiği kayıt türü — tıklanınca ilgili ekran açılır. */
+type Kaynak = "arac_evraki" | "belge_takip" | "arac" | "surucu" | "belge" | "tmgd";
+
 type ExpiringDoc = {
   id: string;
   title: string;
@@ -27,7 +30,98 @@ type ExpiringDoc = {
   days_left: number;
   expiry_date: string;
   firm_id?: string;
+  kaynak?: Kaynak;
+  /** Kaynak kaydın kimliği (firm_belgeleri / firm_arac_evrak_dosyalari / vehicles / drivers / documents). */
+  hedefId?: string;
+  /** Araç bildirimlerinde plaka (tekilleştirme için). */
+  plaka?: string;
+  /** Tekilleştirme türü: muayene, adr ... (başlıktan türetilir). */
+  tur?: string;
+  /** Birleştirilmiş satırda kaynak bildirimler (kaldırmada hepsi kalkar). */
+  uyeler?: ExpiringDoc[];
 };
+
+const KAYNAK_ADI: Record<Kaynak, string> = {
+  arac_evraki: "Araç Evrakı",
+  belge_takip: "Belge Takip",
+  arac: "Araç Kartı",
+  surucu: "Sürücü Kartı",
+  belge: "Belgeler",
+  tmgd: "Belge Takip",
+};
+/** Birleşik satıra tıklanınca hangi kaynağın açılacağı (küçük = önce). */
+const KAYNAK_ONCELIK: Record<Kaynak, number> = {
+  arac_evraki: 0, belge_takip: 1, tmgd: 1, arac: 2, surucu: 3, belge: 4,
+};
+
+/** Başlıktan tekilleştirme türü: aynı konudaki farklı adlandırmaları eşler. */
+function turBul(baslik: string): string {
+  const t = baslik.toLocaleLowerCase("tr-TR");
+  if (t.includes("muayene")) return "muayene";
+  if (t.includes("tmfb") || t.includes("faaliyet belgesi")) return "tmfb";
+  if (t.includes("src-5") || t.includes("src5")) return "src5";
+  if (t.includes("ehliyet")) return "ehliyet";
+  if (t.includes("taşıt kartı")) return "tasit_karti";
+  if (t.includes("ruhsat")) return "ruhsat";
+  if (t.includes("sigorta") || t.includes("kasko") || t.includes("tmms")) return "sigorta";
+  if (t.includes("yetki belgesi")) return "k1";
+  if (t.includes("adr belgesi") || t.includes("adr uygunluk")) return "adr_uygunluk";
+  return "baslik:" + t;
+}
+
+/**
+ * Aynı konudaki bildirimleri tek satırda birleştirir:
+ *  - aynı firma + aynı plaka + aynı tür (ör. Ek-4 muayenesi ve araç kartı muayenesi),
+ *  - Belge Takip'teki plakasız araç belgesi (ör. AS3 Araç Muayenesi), aynı
+ *    firmada aynı tür ve AYNI bitiş tarihli plakalı bir bildirimle.
+ * Diğer bildirimler olduğu gibi kalır.
+ */
+function birlestir(liste: ExpiringDoc[]): ExpiringDoc[] {
+  const gruplar = new Map<string, ExpiringDoc[]>();
+  const tekler: ExpiringDoc[] = [];
+  for (const d of liste) {
+    if (d.plaka && d.tur) {
+      const k = `${d.firm_name}|${d.plaka}|${d.tur}`;
+      (gruplar.get(k) ?? gruplar.set(k, []).get(k)!).push(d);
+    } else tekler.push(d);
+  }
+  const kalanTekler: ExpiringDoc[] = [];
+  for (const d of tekler) {
+    let eklendi = false;
+    if (d.kaynak === "belge_takip" && d.tur && !d.tur.startsWith("baslik:")) {
+      for (const [k, g] of Array.from(gruplar.entries())) {
+        if (!k.startsWith(`${d.firm_name}|`) || !k.endsWith(`|${d.tur}`)) continue;
+        if (g.some((x) => x.expiry_date.slice(0, 10) === d.expiry_date.slice(0, 10))) {
+          g.push(d);
+          eklendi = true;
+          break;
+        }
+      }
+    }
+    if (!eklendi) kalanTekler.push(d);
+  }
+  const sonuc: ExpiringDoc[] = [...kalanTekler];
+  for (const g of Array.from(gruplar.values())) {
+    if (g.length === 1) {
+      sonuc.push(g[0]);
+      continue;
+    }
+    const enKisa = g.reduce((a, b) => (b.days_left < a.days_left ? b : a));
+    const plakaliBaslik = g.find((x) => x.kaynak === "arac_evraki")?.title ?? enKisa.title;
+    sonuc.push({
+      ...enKisa,
+      id: g.map((x) => x.id).join("+"),
+      title: plakaliBaslik,
+      uyeler: g,
+    });
+  }
+  return sonuc;
+}
+
+function kaynakEtiketi(d: ExpiringDoc): string {
+  const ks = (d.uyeler ?? [d]).map((x) => (x.kaynak ? KAYNAK_ADI[x.kaynak] : "")).filter(Boolean);
+  return Array.from(new Set(ks)).join(" · ");
+}
 
 type NotifSettings = {
   doc_expiry_days: number;
@@ -67,6 +161,22 @@ function daysBadgeClass(d: number): string {
   if (d <= 7) return "bg-amber-100 text-amber-800";
   if (d <= 14) return "bg-yellow-50 text-yellow-700";
   return "bg-gray-100 text-gray-600";
+}
+
+/** expiring_documents satırına kaynak/plaka/tür ekler, başlık ön ekini kaldırır. */
+function belgeyiZenginlestir(d: ExpiringDoc): ExpiringDoc {
+  const ham = String(d.title ?? "");
+  const kaynak: Kaynak = /^Araç Evrakı:/.test(ham) ? "arac_evraki" : /^Belge Takip:/.test(ham) ? "belge_takip" : "belge";
+  const title = ham.replace(/^(Belge Takip|Araç Evrakı):\s*/, "");
+  const plakali = kaynak === "arac_evraki" ? /^(.*?)\s+—\s+(.+)$/.exec(title) : null;
+  return {
+    ...d,
+    title,
+    kaynak,
+    hedefId: String(d.id),
+    plaka: plakali ? plakali[2].trim() : undefined,
+    tur: turBul(plakali ? plakali[1] : title),
+  };
 }
 
 export default function NotificationBell() {
@@ -129,7 +239,7 @@ export default function NotificationBell() {
     if (s.doc_expiry_days > 0) {
       const { data } = await supabase
         .from("expiring_documents")
-        .select("id, title, firm_name, days_left, expiry_date")
+        .select("id, title, firm_id, firm_name, days_left, expiry_date")
         .lte("days_left", s.doc_expiry_days)
         .order("days_left");
       // TMGD Sertifikası aşağıda kendi (120 günlük) kuralıyla ve atanmış
@@ -140,7 +250,7 @@ export default function NotificationBell() {
       belgeSonuclari.push(
         ...(((data as ExpiringDoc[]) || [])
           .filter((d) => !/TMGD Sertifika/i.test(d.title))
-          .map((d) => ({ ...d, title: d.title.replace(/^(Belge Takip|Araç Evrakı):\s*/, "") })))
+          .map(belgeyiZenginlestir))
       );
     }
 
@@ -151,7 +261,7 @@ export default function NotificationBell() {
     // tüm başlıklar taranıyor.
     const { data: tmfbData } = await supabase
       .from("expiring_documents")
-      .select("id, title, firm_name, days_left, expiry_date")
+      .select("id, title, firm_id, firm_name, days_left, expiry_date")
       .ilike("title", "%TMFB%")
       .lte("days_left", TMFB_UYARI_GUN)
       .order("days_left");
@@ -218,7 +328,7 @@ export default function NotificationBell() {
     const gorulenIdler = new Set(belgeSonuclari.map((d) => d.id));
     for (const d of (tmfbData as ExpiringDoc[]) || []) {
       if (!gorulenIdler.has(d.id)) {
-        belgeSonuclari.push({ ...d, title: d.title.replace(/^(Belge Takip|Araç Evrakı):\s*/, "") });
+        belgeSonuclari.push(belgeyiZenginlestir(d));
       }
     }
     
@@ -248,6 +358,9 @@ export default function NotificationBell() {
         firm_name: atama ? "" : firmaAdi ? `${firmaAdi} — bu firmaya TMGD atanmamış` : "",
         days_left: gun,
         expiry_date: String(r.valid_until),
+        kaynak: "tmgd",
+        hedefId: String(r.id),
+        firm_id: String(r.firm_id),
       });
     }
     belgeSonuclari.push(...Array.from(tmgdBenzersiz.values()));
@@ -283,6 +396,8 @@ export default function NotificationBell() {
       const drvDocs: ExpiringDoc[] = (drvAdrRes.data || []).map((d: Record<string, unknown>) => ({
         id: `drv-adr-${d.id}`,
         title: `${d.first_name} ${d.last_name} — SRC-5`,
+        kaynak: "surucu",
+        hedefId: String(d.id),
         firm_name: String(d.firm_name),
         days_left: Number(d.days_left),
         expiry_date: String(d.adr_valid_until),
@@ -291,6 +406,10 @@ export default function NotificationBell() {
       const vehDocs: ExpiringDoc[] = (vehAdrRes.data || []).map((v: Record<string, unknown>) => ({
         id: `veh-adr-${v.id}`,
         title: `${v.plate_number} — ADR Belgesi`,
+        kaynak: "arac",
+        hedefId: String(v.id),
+        plaka: String(v.plate_number ?? "").trim(),
+        tur: "adr_uygunluk",
         firm_name: String(v.firm_name),
         days_left: Number(v.days_left),
         expiry_date: String(v.adr_valid_until),
@@ -299,6 +418,10 @@ export default function NotificationBell() {
       const vehInspDocs: ExpiringDoc[] = (vehInspRes.data || []).map((v: Record<string, unknown>) => ({
         id: `veh-insp-${v.id}`,
         title: `${v.plate_number} — Muayene`,
+        kaynak: "arac",
+        hedefId: String(v.id),
+        plaka: String(v.plate_number ?? "").trim(),
+        tur: "muayene",
         firm_name: String(v.firm_name),
         days_left: Number(v.days_left),
         expiry_date: String(v.inspection_valid_until),
@@ -307,6 +430,8 @@ export default function NotificationBell() {
       const drvLicDocs: ExpiringDoc[] = (drvLicRes.data || []).map((d: Record<string, unknown>) => ({
         id: `drv-lic-${d.id}`,
         title: `${d.first_name} ${d.last_name} — Ehliyet`,
+        kaynak: "surucu",
+        hedefId: String(d.id),
         firm_name: String(d.firm_name),
         days_left: Number(d.days_left),
         expiry_date: String(d.driving_license_valid_until),
@@ -373,28 +498,76 @@ export default function NotificationBell() {
       return;
     }
     setKaldiriliyor(true);
-    const { error: err } = await supabase.from("dismissed_notifications").insert({
-      user_id: profile.id,
-      notification_key: kaldirilacak.id,
-    });
+    const anahtarlar = (kaldirilacak.uyeler ?? [kaldirilacak]).map((x) => x.id);
+    const { error: err } = await supabase.from("dismissed_notifications").insert(
+      anahtarlar.map((k) => ({ user_id: profile.id, notification_key: k }))
+    );
     setKaldiriliyor(false);
     if (err) {
       setKaldirmaHatasi("Kaldırılamadı: " + err.message);
       return;
     }
-    setDismissedIds((prev) => new Set(prev).add(kaldirilacak.id));
+    setDismissedIds((prev) => {
+      const y = new Set(prev);
+      anahtarlar.forEach((k) => y.add(k));
+      return y;
+    });
     kaldirmayiKapat();
   }
 
   const expiringDocsGorunur = expiringDocs.filter((d) => !dismissedIds.has(d.id));
   const expiringAdrsGorunur = expiringAdrs.filter((d) => !dismissedIds.has(d.id));
 
-  const total =
-    pendingUsers.length + expiringDocsGorunur.length + expiringAdrsGorunur.length;
-
-  const allDocs = [...expiringDocsGorunur, ...expiringAdrsGorunur].sort(
+  // Aynı konudaki bildirimler (ör. Ek-4 + Belge Takip AS3 + araç kartı muayenesi) tek satır
+  const allDocs = birlestir([...expiringDocsGorunur, ...expiringAdrsGorunur]).sort(
     (a, b) => a.days_left - b.days_left
   );
+
+  const total = pendingUsers.length + allDocs.length;
+
+  /** Bildirime tıklanınca kaynağını açar; firma sayfası ilgili satırı çerçeveyle vurgular. */
+  async function kaynagaGit(d: ExpiringDoc) {
+    const uyeler = [...(d.uyeler ?? [d])].sort(
+      (a, b) => (KAYNAK_ONCELIK[a.kaynak ?? "belge"] ?? 9) - (KAYNAK_ONCELIK[b.kaynak ?? "belge"] ?? 9)
+    );
+    const h = uyeler[0];
+    if (!h?.kaynak || !h.hedefId) return;
+    let url = "";
+    try {
+      if (h.kaynak === "arac_evraki") {
+        const { data } = await supabase
+          .from("firm_arac_evrak_dosyalari")
+          .select("firm_id, vehicle_id, belge_turu")
+          .eq("id", h.hedefId)
+          .maybeSingle();
+        if (data)
+          url = `/firms/${data.firm_id}?tab=vehicles&alt=arac_evraki${
+            data.vehicle_id ? `&arac_id=${data.vehicle_id}` : ""
+          }&vurgu=${encodeURIComponent(`ae:${data.belge_turu}`)}`;
+      } else if (h.kaynak === "belge_takip" || h.kaynak === "tmgd") {
+        const { data } = await supabase
+          .from("firm_belgeleri")
+          .select("firm_id, code")
+          .eq("id", h.hedefId)
+          .maybeSingle();
+        if (data) url = `/firms/${data.firm_id}?tab=belge_takip&vurgu=${encodeURIComponent(`bt:${data.code}`)}`;
+      } else if (h.kaynak === "arac") {
+        const { data } = await supabase.from("vehicles").select("firm_id").eq("id", h.hedefId).maybeSingle();
+        if (data) url = `/firms/${data.firm_id}?tab=vehicles&alt=liste&vurgu=${encodeURIComponent(`vehicles:${h.hedefId}`)}`;
+      } else if (h.kaynak === "surucu") {
+        const { data } = await supabase.from("drivers").select("firm_id").eq("id", h.hedefId).maybeSingle();
+        if (data) url = `/firms/${data.firm_id}?tab=drivers&alt=liste&vurgu=${encodeURIComponent(`drivers:${h.hedefId}`)}`;
+      } else if (h.kaynak === "belge" && h.firm_id) {
+        url = `/firms/${h.firm_id}?tab=documents`;
+      }
+    } catch {
+      /* kaynak bulunamazsa bir şey yapılmaz */
+    }
+    if (url) {
+      setOpen(false);
+      router.push(url);
+    }
+  }
 
   return (
     <div className="sm:relative" ref={ref}>
@@ -462,13 +635,21 @@ export default function NotificationBell() {
                   </span>
                 </div>
                 {allDocs.map((d, i) => (
-                  <div key={`${d.id}-${i}`} className="px-3 py-2.5 border-b text-sm flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+                  <div key={`${d.id}-${i}`} className="px-3 py-2.5 border-b text-sm flex items-start justify-between gap-2 hover:bg-orange-50">
+                    <button
+                      type="button"
+                      onClick={() => kaynagaGit(d)}
+                      className="min-w-0 text-left flex-1"
+                      title="Kaynağı aç"
+                    >
                       <div className="font-medium truncate">{d.title}</div>
                       {d.firm_name && (
                         <div className="text-gray-400 text-xs">{d.firm_name}</div>
                       )}
-                    </div>
+                      {kaynakEtiketi(d) && (
+                        <div className="text-[10px] text-orange-700 mt-0.5">Kaynak: {kaynakEtiketi(d)}</div>
+                      )}
+                    </button>
                     <div className="flex items-center gap-1.5 mt-0.5">
                       <span className={`text-[11px] px-2 py-0.5 rounded whitespace-nowrap ${daysBadgeClass(d.days_left)}`}>
                         {daysLabel(d.days_left)}

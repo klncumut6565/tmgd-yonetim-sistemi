@@ -864,8 +864,8 @@ export default function AracEvraklari({
         </h3>
         <div className="space-y-2">
           {ORTAK_BELGE_TURLERI.map((ortak) => (
+            <div key={ortak.anahtar} data-vurgu={`ae:${ortak.anahtar}`} className="rounded-lg">
             <BelgeSatiri
-              key={ortak.anahtar}
               baslik={`Ek-${ortak.ekNo} — ${ortak.baslik}`}
               dosyalar={ortakDosyalar[ortak.anahtar]}
               onYukle={(files) => ortakBelgeYukle(ortak.anahtar, files)}
@@ -876,6 +876,7 @@ export default function AracEvraklari({
               belgeGoruntule={belgeGoruntule}
               gecerlilikGuncelle={gecerlilikGuncelle}
             />
+            </div>
           ))}
 
         </div>
@@ -909,8 +910,8 @@ export default function AracEvraklari({
           </h3>
           <div className="space-y-2">
             {ARAC_BELGE_SLOTLARI.map((slot) => (
+              <div key={slot.anahtar} data-vurgu={`ae:${slot.anahtar}`} className="rounded-lg">
               <BelgeSatiri
-                key={slot.anahtar}
                 baslik={`Ek-${slot.ekNo} — ${
                   slot.ekNo === 10
                     ? EK10_SECENEKLERI.find((o) => o.deger === ek10Secenek)!.baslik
@@ -925,6 +926,7 @@ export default function AracEvraklari({
                 belgeGoruntule={belgeGoruntule}
                 gecerlilikGuncelle={gecerlilikGuncelle}
               />
+              </div>
             ))}
             {/* EK-11 MSDS/SDS RAPORU — firma ortak (vehicle_id NULL); PDF'te ek numarası ve kapak/sayfa başlığı yok;
                 tüm MSDS'lerin tüm sayfaları PDF'in sonuna doğrudan eklenir. */}
