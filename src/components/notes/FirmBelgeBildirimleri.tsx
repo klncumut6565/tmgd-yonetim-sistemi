@@ -306,9 +306,9 @@ export default function FirmBelgeBildirimleri({ firmId }: { firmId: string }) {
           {gecmis > 0 && (
             <p className="text-xs bg-gray-800 text-white rounded px-2 py-1">⚠️ {gecmis} belgenin süresi GEÇMİŞ.</p>
           )}
+          <Bolum baslik="Firma Belgeleri" kalemler={belgeler} yanip={yanip} bosMetin="Yaklaşan firma belgesi yok. ✓" />
           <Bolum baslik="Sürücü Belgeleri" kalemler={suruculer} yanip={yanip} bosMetin={`${GENEL_UYARI_GUN} gün içinde süresi dolan sürücü belgesi yok. ✓`} />
           <Bolum baslik="Araç Belgeleri" kalemler={araclar} yanip={yanip} bosMetin={`${GENEL_UYARI_GUN} gün içinde süresi dolan araç belgesi yok. ✓`} />
-          <Bolum baslik="Firma Belgeleri" kalemler={belgeler} yanip={yanip} bosMetin="Yaklaşan firma belgesi yok. ✓" />
         </div>
       )}
     </aside>
