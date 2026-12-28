@@ -88,18 +88,59 @@ const SEKME_ESLESMELERI: { anahtarlar: string[]; tab: FirmTabKey; ad: string }[]
   { anahtarlar: ["not", "notlar"], tab: "notlar", ad: "Notlar" },
 ];
 
-/** "aç/git/göster" gibi navigasyon niyeti bildiren fiiller. */
-const ACMA_FIILLERI = ["ac", "acar", "gec", "goster", "git", "getir", "acabilir", "acsana", "gidelim"];
+/**
+ * "aç/git/göster" gibi navigasyon fiilleri — TAM KELİME. Önek araması yapılmaz:
+ * "acil", "açık", "geçen", "geciken" birer fiil değildir.
+ */
+const ACMA_FIILI =
+  "(?:(?:ac|gec|git|goster|getir)(?:sene|sana|in|iniz)?|(?:ac|gec|gid|goster|getir)[ae]lim|" +
+  "(?:ac[ai]r|gecer|gider|gosterir|getirir|(?:ac|gec|gid|goster|getir)[ae]bilir)\\s*mis[iu]n(?:iz)?|acilsin|gosterilsin)";
+
+// Türkçe çekim ekleri (sadeleştirilmiş metin): -ler, -i, -ini, -sine, -na, -nin, -imiz...
+const EK = "(?:['’]?(?:l[ae]r)?(?:[iu]m(?:[iu]z)?)?(?:s?[iu])?(?:[ny]?[iuae]|n[iu]n)?)";
 
 // "ekran", "pencere", "sayfa", "sekme", "bolum" — hepsi aynı şeyi kasteder,
 // eşleştirmede gürültü yaratmasın diye temizlenir.
-const EKRAN_KELIMELERI = ["ekranini", "ekrani", "ekran", "penceresini", "pencereyi", "pencere", "sayfasini", "sayfayi", "sayfa", "sekmesini", "sekmeyi", "sekme", "bolumunu", "bolum", "listesini"];
+const EKRAN_KELIMESI = `(?:ekran|pencere|sayfa|sekme|bolum|liste|menu)${EK}`;
+
+/** Anlamı değiştirmeyen kelimeler. */
+const DOLGU = "(?:bir|bu|su|simdi|hadi|haydi|tamam|artik|tekrar|tum|butun)";
+
+const kelime = (desen: string) => new RegExp(`\\b${desen}\\b`, "g");
 
 function acmaNiyetiVarMi(metin: string): boolean {
-  // "gösterge" (gosterge) kelimesi "göster" fiiliyle KARIŞMASIN.
-  const t = metin.replace(/\bgosterge\w*/g, "");
-  return ACMA_FIILLERI.some((f) => new RegExp(`\\b${f}`, "i").test(t));
+  return kelime(ACMA_FIILI).test(metin);
 }
+
+/**
+ * Listeden, cümleyi TAMAMEN açıklayan kaydı bulur: anahtar + açma fiili + ekran
+ * kelimesi + dolgu çıkarılınca geriye kelime kalıyorsa ("geçen ay...", "Yıldız
+ * Kimya'nın...") istek süzgeç ya da başka bir firma içeriyordur → eşleşme yok, LLM çözer.
+ */
+function tamEslesme<T extends { anahtarlar: string[] }>(
+  metin: string,
+  liste: T[],
+  izinli?: (kayit: T) => string | null
+): T | undefined {
+  return liste.find((kayit) =>
+    kayit.anahtarlar.some((anahtar) => {
+      const desen = kelime(anahtar + EK);
+      if (!desen.test(metin)) return false;
+      let kalan = metin.replace(desen, " ");
+      for (const d of [ACMA_FIILI, EKRAN_KELIMESI, DOLGU, izinli?.(kayit)]) {
+        if (d) kalan = kalan.replace(kelime(d), " ");
+      }
+      return !/[a-z0-9]/.test(kalan);
+    })
+  );
+}
+
+/** Soru kelimeleri: cümle komut değil, veri/bilgi sorusudur. */
+const SORU_KELIMESI =
+  /\b(kac|kactir|kaci|ne var|neler|nedir|nasil|neden|nicin|nerede|hangi|hangisi|kimler|kimdir|kim|ne kadar|kadar|durumu|listele|say)\b/;
+
+/** "ABC firmasının...", "Yıldız Kimya'nın..." — açık olan değil, adı söylenen firma kastediliyor. */
+const ADI_GECEN_FIRMA = /\b(?:firmasi|sirketi)[a-z]*|[a-z]['’]n?[iu]n\b/;
 
 /** Metinden UN numaralarını çıkarır (4 haneli sayılar). */
 function unNumaralariniCikar(metin: string): string[] {
@@ -166,7 +207,7 @@ export function yerelNiyetCoz(mesaj: string, firmaBagalamiVar: boolean): LocalIn
 
   // ---- 1b) Taşıma Evrakı isteği (UN + miktar) --------------------------
   // "Taşıma evrakı penceresine UN 1203 eklensin, miktar 3000 litre"
-  if (tasimaEvrakiIstegi && firmaBagalamiVar) {
+  if (tasimaEvrakiIstegi && firmaBagalamiVar && !SORU_KELIMESI.test(m) && !ADI_GECEN_FIRMA.test(m)) {
     const parcalar: string[] = ["Taşıma Evrakı ekranını açıyorum"];
     if (unNumaralari.length > 0) parcalar.push(`UN ${unNumaralari.join(", ")} envanterde aranacak`);
     if (miktar) parcalar.push(`miktar ${miktar} olarak dolduruldu`);
@@ -184,7 +225,7 @@ export function yerelNiyetCoz(mesaj: string, firmaBagalamiVar: boolean): LocalIn
   // ---- 1c) SORU ise komut değildir -------------------------------------
   // "kaç aktif TMGD var ve gösterge panelinde ne var?" gibi veri soruları
   // sayfa açma niyeti sayılmaz; araçlı LLM akışına gitmeli.
-  const soruMu = /\b(kac|kactir|kaci|ne var|nedir|hangi|hangisi|kimler|kimdir|kim|ne kadar|kadar|durumu|listele|say)\b/.test(m) || /\?/.test(mesaj);
+  const soruMu = SORU_KELIMESI.test(m) || /\?/.test(mesaj);
   if (soruMu) return null;
 
   // ---- 2) İsimle firma açma --------------------------------------------
@@ -193,17 +234,16 @@ export function yerelNiyetCoz(mesaj: string, firmaBagalamiVar: boolean): LocalIn
   if (firmaEslesme && acmaNiyetiVarMi(m)) {
     // Fiil kelimelerini isimden ayıkla
     let firmaAdi = firmaEslesme[1];
-    ACMA_FIILLERI.forEach((f) => {
-      firmaAdi = firmaAdi.replace(new RegExp(`\\b${f}\\w*\\b`, "gi"), "");
-    });
-    EKRAN_KELIMELERI.forEach((k) => {
-      firmaAdi = firmaAdi.replace(new RegExp(`\\b${k}\\b`, "gi"), "");
+    [ACMA_FIILI, EKRAN_KELIMESI].forEach((d) => {
+      firmaAdi = firmaAdi.replace(kelime(d), " ");
     });
     firmaAdi = firmaAdi.replace(/\s+/g, " ").trim();
 
     if (firmaAdi.length >= 2) {
       // Sekme de belirtilmiş olabilir: "ABC firmasının görevlerini aç"
-      const sekme = SEKME_ESLESMELERI.find((s) => s.anahtarlar.some((a) => m.includes(a)));
+      // Firma adının içindeki kelimeler ("Araç Kiralama", "Notya") sekme sayılmaz.
+      const adDisi = m.replace(firmaEslesme[1], " ");
+      const sekme = SEKME_ESLESMELERI.find((s) => s.anahtarlar.some((a) => kelime(a + EK).test(adDisi)));
       return {
         action: {
           type: "open_firm",
@@ -221,7 +261,10 @@ export function yerelNiyetCoz(mesaj: string, firmaBagalamiVar: boolean): LocalIn
   // ---- 3) Mevcut firma içinde sekme geçişi ------------------------------
   // "görevler ekranını aç", "taşıma evrakına geç"
   if (firmaBagalamiVar && acmaNiyetiVarMi(m)) {
-    const sekme = SEKME_ESLESMELERI.find((s) => s.anahtarlar.some((a) => m.includes(a)));
+    // "firmanın görevleri" açık olan firmadır; Taşıma Evrakı'nda UN numarası da söylenebilir.
+    const sekme = tamEslesme(m, SEKME_ESLESMELERI, (s) =>
+      s.tab === "adr_transport" ? "(?:firmanin|un|(?:un)?\\d{4})" : "firmanin"
+    );
     if (sekme) {
       return {
         action: {
@@ -270,7 +313,7 @@ export function yerelNiyetCoz(mesaj: string, firmaBagalamiVar: boolean): LocalIn
   // Firma içi sekme eşleşmesi bulunamadıysa (ya da firma bağlamı yoksa)
   // buraya düşer.
   if (acmaNiyetiVarMi(m)) {
-    const sayfa = GLOBAL_SAYFALAR.find((s) => s.anahtarlar.some((a) => m.includes(a)));
+    const sayfa = tamEslesme(m, GLOBAL_SAYFALAR);
     if (sayfa) {
       return {
         url: sayfa.url,
