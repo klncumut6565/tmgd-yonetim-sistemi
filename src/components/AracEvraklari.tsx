@@ -35,7 +35,11 @@ import type { AracEvrakBelgesi, LogoData } from "@/lib/aracEvraklariPdf";
 import { dosyaSikistir } from "@/lib/dosyaSikistir";
 import { depoImzaliUrl, depoSil, depoYukle } from "@/lib/depo";
 
-type Arac = { id: string; plate_number: string };
+type Arac = { id: string; plate_number: string; status?: string | null };
+
+/** Pasif / satılmış araçlar (bildirimlere dahil değil; listede soluk gösterilir). */
+const PASIF_DURUM: Record<string, string> = { inactive: "Pasif", passive: "Pasif", sold: "Satıldı" };
+const aracPasifMi = (a?: Arac | null) => !!a && !!a.status && a.status in PASIF_DURUM;
 
 type BelgeDosyasi = {
   id: string;
@@ -378,18 +382,21 @@ export default function AracEvraklari({
       setError("");
       try {
         const [aracRes, firmRes, tmgdRes] = await Promise.all([
-          supabase.from("vehicles").select("id, plate_number").eq("firm_id", firmId).order("plate_number"),
+          supabase.from("vehicles").select("id, plate_number, status").eq("firm_id", firmId).order("plate_number"),
           supabase.from("firms").select("logo_url").eq("id", firmId).single(),
           supabase.rpc("get_firm_tmgd_name", { p_firm_id: firmId }),
         ]);
         if (iptal) return;
         if (aracRes.error) throw aracRes.error;
-        const liste = (aracRes.data as Arac[]) || [];
+        // Aktif araçlar önce, pasif / satılmış araçlar en altta
+        const liste = [...((aracRes.data as Arac[]) || [])].sort(
+          (a, b) => Number(aracPasifMi(a)) - Number(aracPasifMi(b))
+        );
         setAraclar(liste);
         if (preselectVehicleId && liste.some((a) => a.id === preselectVehicleId)) {
           setSecilenAracId(preselectVehicleId);
         } else if (liste.length > 0) {
-          setSecilenAracId(liste[0].id);
+          setSecilenAracId((liste.find((a) => !aracPasifMi(a)) ?? liste[0]).id);
         }
 
         setLogoUrl((firmRes.data as { logo_url: string | null } | null)?.logo_url ?? null);
@@ -895,8 +902,13 @@ export default function AracEvraklari({
             className="border rounded-lg px-2 py-1.5 text-sm w-full max-w-xs"
           >
             {araclar.map((a) => (
-              <option key={a.id} value={a.id}>
+              <option
+                key={a.id}
+                value={a.id}
+                style={aracPasifMi(a) ? { color: "#9ca3af" } : undefined}
+              >
                 {a.plate_number}
+                {aracPasifMi(a) ? ` — ${PASIF_DURUM[a.status as string]}` : ""}
               </option>
             ))}
           </select>
@@ -905,9 +917,21 @@ export default function AracEvraklari({
 
       {secilenAracId && (
         <div className="mb-4">
-          <h3 className="text-sm font-semibold text-gray-700 mb-2">
-            {araclar.find((a) => a.id === secilenAracId)?.plate_number} — Araca Özel Belgeler
-          </h3>
+          {(() => {
+            const secili = araclar.find((a) => a.id === secilenAracId);
+            const pasif = aracPasifMi(secili);
+            return (
+              <h3 className="text-sm font-semibold text-gray-700 mb-2 flex flex-wrap items-center gap-2">
+                <span className={pasif ? "line-through text-gray-400" : ""}>{secili?.plate_number}</span>
+                <span className={pasif ? "text-gray-400" : ""}>— Araca Özel Belgeler</span>
+                {pasif && (
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-gray-100 text-gray-600 border">
+                    {PASIF_DURUM[secili!.status as string]} – bildirimlere dahil değil
+                  </span>
+                )}
+              </h3>
+            );
+          })()}
           <div className="space-y-2">
             {ARAC_BELGE_SLOTLARI.map((slot) => (
               <div key={slot.anahtar} data-vurgu={`ae:${slot.anahtar}`} className="rounded-lg">
