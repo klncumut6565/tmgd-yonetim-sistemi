@@ -118,6 +118,27 @@ function birlestir(liste: ExpiringDoc[]): ExpiringDoc[] {
   return sonuc;
 }
 
+/**
+ * Satırda öne çıkarılacak etiket (plaka veya sürücü adı) ve kalan belge adı.
+ * Uzun belge adlarında sondaki plaka kesilip görünmez olmasın diye ayrılır.
+ */
+function etiketVeBaslik(d: ExpiringDoc): { etiket: string | null; baslik: string } {
+  const uyeler = d.uyeler ?? [d];
+  const plaka = uyeler.find((x) => x.plaka)?.plaka?.trim();
+  const t = d.title.trim();
+  if (plaka) {
+    const temiz = t
+      .replace(new RegExp(`\\s*—\\s*${plaka.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`), "")
+      .replace(new RegExp(`^${plaka.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*—\\s*`), "");
+    return { etiket: plaka, baslik: temiz || t };
+  }
+  if (d.kaynak === "surucu") {
+    const m = /^(.*?)\s+—\s+(.+)$/.exec(t);
+    if (m) return { etiket: m[1], baslik: m[2] };
+  }
+  return { etiket: null, baslik: t };
+}
+
 function kaynakEtiketi(d: ExpiringDoc): string {
   const ks = (d.uyeler ?? [d]).map((x) => (x.kaynak ? KAYNAK_ADI[x.kaynak] : "")).filter(Boolean);
   return Array.from(new Set(ks)).join(" · ");
@@ -642,7 +663,19 @@ export default function NotificationBell() {
                       className="min-w-0 text-left flex-1"
                       title="Kaynağı aç"
                     >
-                      <div className="font-medium truncate">{d.title}</div>
+                      {(() => {
+                        const { etiket, baslik } = etiketVeBaslik(d);
+                        return (
+                          <div className="font-medium leading-snug">
+                            {etiket && (
+                              <span className="inline-block mb-0.5 px-1.5 py-px rounded bg-gray-800 text-white text-[11px] font-semibold tracking-wide whitespace-nowrap">
+                                {etiket}
+                              </span>
+                            )}
+                            <span className="line-clamp-2">{baslik}</span>
+                          </div>
+                        );
+                      })()}
                       {d.firm_name && (
                         <div className="text-gray-400 text-xs">{d.firm_name}</div>
                       )}
