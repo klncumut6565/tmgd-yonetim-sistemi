@@ -33,7 +33,24 @@ type Kalem = {
   docType: string;
   valid_until: string;
   days_left: number;
+  /** Satırın altında gösterilen ek not (ör. "Belge Takip'te de kayıtlı"). */
+  not?: string;
+  /** Belge Takip'ten gelen araç belgesi türü (araç satırıyla eşleştirme için). */
+  aracTuru?: string;
 };
+
+/** Araç belgesi türü: Belge Takip maddesi ile araç satırını eşlemek için. */
+function aracBelgeTuru(baslik: string): string | null {
+  const t = baslik.toLocaleLowerCase("tr-TR");
+  if (t.includes("muayene")) return "muayene";
+  if (t.includes("taşıt kartı")) return "tasit_karti";
+  if (t.includes("ruhsat")) return "ruhsat";
+  if (t.includes("sigorta") || t.includes("kasko") || t.includes("tmms")) return "sigorta";
+  if (t.includes("yetki belgesi")) return "k1";
+  if (t.includes("adr belgesi") || t.includes("adr uygunluk") || t.includes("atık taşıma uygunluk")) return "adr_uygunluk";
+  if (t.includes("src-5") || t.includes("src5")) return "src5";
+  return null;
+}
 
 function daysLeft(dateStr: string): number {
   const target = new Date(dateStr.slice(0, 10) + "T00:00:00");
@@ -105,6 +122,7 @@ function Bolum({
                 <div className="text-xs text-gray-500">
                   {k.docType} · {trTarih(k.valid_until)}
                 </div>
+                {k.not && <div className="text-[11px] text-orange-700">{k.not}</div>}
               </div>
               <DaysBadge d={k.days_left} />
             </li>
@@ -242,8 +260,31 @@ export default function FirmBelgeBildirimleri({ firmId }: { firmId: string }) {
           veh.push(k);
           continue;
         }
-        blg.push({ id: `doc-${b.id}`, label: baslik, docType: "Belge", valid_until: String(b.expiry_date), days_left: g });
+        blg.push({
+          id: `doc-${b.id}`,
+          label: baslik,
+          docType: "Belge",
+          valid_until: String(b.expiry_date),
+          days_left: g,
+          aracTuru: /^Belge Takip:/.test(ham) ? aracBelgeTuru(baslik) ?? undefined : undefined,
+        });
       }
+
+      // ---- Tekilleştirme: Belge Takip'teki araç belgesi (ör. AS3 Araç
+      // Muayenesi) aynı tür ve aynı bitiş tarihli bir araç satırıyla eşleşirse
+      // Firma Belgeleri'nden çıkar, araç satırına not düşülür. Eşleşmeyen
+      // maddeler gözden kaçmasın diye Firma Belgeleri'nde kalır.
+      const blgTekil = blg.filter((b) => {
+        if (!b.aracTuru) return true;
+        const es = veh.find(
+          (v) => aracBelgeTuru(v.docType) === b.aracTuru && v.valid_until.slice(0, 10) === b.valid_until.slice(0, 10)
+        );
+        if (!es) return true;
+        es.not = "Belge Takip'te de kayıtlı";
+        return false;
+      });
+      blg.length = 0;
+      blg.push(...blgTekil);
 
       // ---- TMGD Sertifikası (S2) — 120 gün -----------------------------------
       for (const s of (s2Res.data as Record<string, any>[]) || []) {
